@@ -179,7 +179,7 @@ export function Home() {
         </div>
         <div className="tf-width">
           <Brand />
-          <a href="https://github.com/Prie2st/tillfront">GitHub <Arrow diagonal /></a>
+          <a href="https://github.com/Prie2st/tillfront-app">GitHub <Arrow diagonal /></a>
           <a href="https://dorahacks.io/hackathon/stellar-hacks-full-orbit/detail">Stellar Hacks <Arrow diagonal /></a>
           <button onClick={() => setPaused(!paused)}>{paused ? "Enable motion" : "Pause motion"}</button>
           <small>Testnet only · Apache-2.0 · Built with AI assistance</small>
