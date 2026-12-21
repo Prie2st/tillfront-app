@@ -1,7 +1,7 @@
 // Event indexer.
 //
 // The public Stellar RPC only keeps about 7 days of contract events. This
-// follows the deployment as it goes and keeps every event in SQLite, so a
+// follows the deployment as it goes and stores each window atomically, so a
 // till's sales history, receipts and CSV exports aren't limited to a week.
 //
 // It walks the ledgers in windows. In each window it first reads the Factory,
@@ -10,8 +10,7 @@
 // filters x 5 contracts). Events are stored once (keyed by the RPC event id)
 // with topic and data fields flattened into one JSON object.
 //
-// If the indexer was stopped for longer than the RPC keeps events, it can't
-// recover what fell out of the window; it records the gap and moves on.
+// If the next ledger has expired, stop rather than advancing past missing data.
 import { DatabaseSync } from "node:sqlite";
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
@@ -194,93 +193,92 @@ export class Indexer {
     }
   }
 
-  /** Indexes the next window. Returns true when caught up with the network. */
   async step(): Promise<boolean> {
-    const s = this.cfg.server;
-    const latest = (await s.getLatestLedger()).sequence;
-    let from = Math.max(this.indexedLedger() + 1, this.cfg.startLedger);
-    if (from > latest) return true;
-
-    const oldest = (await s.getHealth()).oldestLedger ?? from;
-    if (from < oldest) {
-      // Down for longer than the RPC keeps events: those ledgers are lost to us.
-      if (this.indexedLedger() > 0) {
-        this.db.prepare("INSERT INTO gaps (from_ledger, to_ledger) VALUES (?, ?)").run(from, oldest - 1);
-        console.warn(`indexer: ledgers ${from}-${oldest - 1} are no longer on the RPC; recorded as a gap`);
-      }
-      from = oldest;
-    }
-    const to = Math.min(from + (this.cfg.window ?? 10_000) - 1, latest);
-
-    // 1. Deployment contracts (discovers new tills).
-    const core = [this.cfg.factory, this.cfg.capital, ...this.cfg.extra].filter(Boolean);
-    const coreEvents = await this.fetch(core, from, to);
-    // 2. Every known till, including ones created in this window.
-    this.storeAll(coreEvents);
-    const tills = this.tills().map((t) => t.id);
-    const tillEvents: rpc.Api.EventResponse[] = [];
-    for (let i = 0; i < tills.length; i += MAX_IDS * MAX_FILTERS) {
-      tillEvents.push(...(await this.fetch(tills.slice(i, i + MAX_IDS * MAX_FILTERS), from, to)));
-    }
+    const batch = await nextWindow(this.cfg, this.indexedLedger(), this.tills().map(t => t.id));
+    if (!batch) return true;
+    const insert = this.db.prepare(
+      "INSERT INTO events (id, ledger, time, tx, contract, kind, subject, data) VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO NOTHING",
+    );
+    const addTill = this.db.prepare("INSERT OR IGNORE INTO tills (id, merchant, ledger) VALUES (?, ?, ?)");
     this.db.exec("BEGIN");
     try {
-      this.storeAll(tillEvents, false);
-      this.setMeta("indexed", String(to));
+      for (const e of batch.events) {
+        const d = e.data;
+        const subject = (d.till ?? d.lp ?? d.to ?? d.merchant ?? d.user ?? null) as string | null;
+        insert.run(e.id, e.ledger, e.time, e.tx, e.contract, e.kind, subject, JSON.stringify(d));
+      }
+      for (const t of batch.tills) addTill.run(t.id, t.merchant, t.ledger);
+      this.setMeta("indexed", String(batch.to));
       this.db.exec("COMMIT");
     } catch (e) {
       this.db.exec("ROLLBACK");
       throw e;
     }
-    if (coreEvents.length + tillEvents.length > 0) {
-      console.log(`indexer: ledgers ${from}-${to}: ${coreEvents.length + tillEvents.length} events, ${tills.length} tills`);
-    }
-    return to === latest;
+    return batch.caughtUp;
   }
+}
 
-  /** All events of `ids` in ledgers [from, to]. */
-  private async fetch(ids: string[], from: number, to: number): Promise<rpc.Api.EventResponse[]> {
-    if (ids.length === 0) return [];
-    const filters: rpc.Api.EventFilter[] = [];
-    for (let i = 0; i < ids.length; i += MAX_IDS) filters.push({ type: "contract", contractIds: ids.slice(i, i + MAX_IDS) });
-    const out: rpc.Api.EventResponse[] = [];
-    let cursor: string | undefined;
-    for (let page = 0; page < 1000; page++) {
-      const r = await this.cfg.server.getEvents(
-        (cursor
-          ? { filters, cursor, limit: 1000 }
-          : { filters, startLedger: from, endLedger: to + 1, limit: 1000 }) as rpc.Api.GetEventsRequest,
-      );
-      out.push(...r.events.filter((e) => e.ledger >= from && e.ledger <= to));
-      if (r.events.length < 1000) break;
-      cursor = r.cursor;
-    }
-    return out;
+export type Source = Omit<IndexerConfig, "dbPath">;
+
+export interface LedgerWindow {
+  to: number;
+  caughtUp: boolean;
+  events: StoredEvent[];
+  tills: { id: string; merchant: string; ledger: number }[];
+}
+
+// Fetch the whole window before changing the database. In particular, a till
+// can receive a payment in the same window in which it was created.
+export async function nextWindow(cfg: Source, checkpoint: number, known: string[]): Promise<LedgerWindow | null> {
+  const from = Math.max(checkpoint + 1, cfg.startLedger);
+  const { latestLedger, oldestLedger } = await cfg.server.getHealth();
+  if (!Number.isSafeInteger(latestLedger) || !Number.isSafeInteger(oldestLedger)) throw new Error("Missing RPC ledger bounds");
+  if (from < oldestLedger) throw new Error(`History gap: need ledger ${from}, oldest available is ${oldestLedger}`);
+  if (from > latestLedger) return null;
+  const to = Math.min(from + (cfg.window ?? 10_000) - 1, latestLedger);
+  const events = await fetchEvents(cfg.server, [cfg.factory, cfg.capital, ...cfg.extra].filter(Boolean), from, to);
+  const tills: LedgerWindow["tills"] = [];
+  const ids = new Set(known);
+  for (const e of events) {
+    if (e.contract !== cfg.factory || e.kind !== "till_created") continue;
+    if (typeof e.data.till !== "string" || typeof e.data.merchant !== "string") throw new Error("Invalid till creation");
+    const id = e.data.till;
+    ids.add(id);
+    tills.push({ id, merchant: e.data.merchant, ledger: e.ledger });
   }
+  const all = [...ids];
+  const size = MAX_IDS * MAX_FILTERS;
+  for (let i = 0; i < all.length; i += size) {
+    for (const e of await fetchEvents(cfg.server, all.slice(i, i + size), from, to)) events.push(e);
+  }
+  return { to, caughtUp: to === latestLedger, events, tills };
+}
 
-  private storeAll(events: rpc.Api.EventResponse[], tx = true) {
-    if (events.length === 0) return;
-    const insert = this.db.prepare(
-      "INSERT OR IGNORE INTO events (id, ledger, time, tx, contract, kind, subject, data) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+async function fetchEvents(server: rpc.Server, ids: string[], from: number, to: number) {
+  const filters: rpc.Api.EventFilter[] = [];
+  for (let i = 0; i < ids.length; i += MAX_IDS) filters.push({ type: "contract", contractIds: ids.slice(i, i + MAX_IDS) });
+  const out: StoredEvent[] = [];
+  let cursor: string | undefined;
+  for (let page = 0; page < 1000; page++) {
+    const r = await server.getEvents(
+      (cursor ? { filters, cursor, limit: 1000 } :
+        { filters, startLedger: from, endLedger: to + 1, limit: 1000 }) as rpc.Api.GetEventsRequest,
     );
-    const addTill = this.db.prepare("INSERT OR IGNORE INTO tills (id, merchant, ledger) VALUES (?, ?, ?)");
-    if (tx) this.db.exec("BEGIN");
-    try {
-      for (const e of events) {
-        const contract = e.contractId?.contractId() ?? "";
-        const kind = String(scValToNative(e.topic[0]));
-        const data = flatten(kind, e.topic, e.value);
-        const subject = (data.till ?? data.lp ?? data.to ?? data.merchant ?? data.user ?? null) as string | null;
-        insert.run(e.id, e.ledger, e.ledgerClosedAt, e.txHash, contract, kind, subject, JSON.stringify(data));
-        if (kind === "till_created" && contract === this.cfg.factory && typeof data.till === "string") {
-          addTill.run(data.till, String(data.merchant), e.ledger);
-        }
-      }
-      if (tx) this.db.exec("COMMIT");
-    } catch (err) {
-      if (tx) this.db.exec("ROLLBACK");
-      throw err;
+    if (!Number.isSafeInteger(r.latestLedger) || r.latestLedger < to) throw new Error("RPC returned a partial ledger window");
+    for (const e of r.events) {
+      if (e.ledger > to) return out;
+      if (e.ledger < from) continue;
+      const kind = String(scValToNative(e.topic[0]));
+      out.push({
+        id: e.id, ledger: e.ledger, time: e.ledgerClosedAt, tx: e.txHash,
+        contract: e.contractId!.contractId(), kind, data: flatten(kind, e.topic, e.value),
+      });
     }
+    if (r.events.length < 1000) return out;
+    if (!r.cursor || r.cursor === cursor) throw new Error("Stalled event pagination");
+    cursor = r.cursor;
   }
+  throw new Error("Event pagination limit exceeded");
 }
 
 function plain(v: unknown): string | number | boolean | null {

@@ -13,6 +13,7 @@
 // funded testnet account that pays fees for passkey wallets), DEPLOYMENT
 // (default ../../deployments/testnet.json), PORT (8787), FAUCET_AMOUNT (250000000 = 25 USDC),
 // ACCOUNT_WASM_HASHES (comma-separated smart-account wasm hashes allowed for wallet creation),
+// DATABASE_URL or POSTGRES_URL for shared Postgres storage, otherwise SQLite.
 // INDEXER (set to 0 to turn the event indexer off), INDEX_DB (default data/index-<network>.db).
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -31,6 +32,7 @@ import {
 } from "@stellar/stellar-sdk";
 import { enqueue, relay, type RelayConfig } from "./relay.js";
 import { Indexer } from "./indexer.js";
+import { PostgresIndexer } from "./postgres.js";
 import { faucetSource, FaucetUnavailable, type FaucetDeployment } from "./refill.js";
 
 const env = process.env;
@@ -107,31 +109,40 @@ async function sendTokens(to: string): Promise<string> {
   return sent.hash;
 }
 
-const indexer =
-  env.INDEXER === "0"
-    ? null
-    : new Indexer({
-        server,
-        dbPath: onVercel ? ":memory:" : resolve(env.INDEX_DB ?? `data/index-${deployment.network}.db`),
-        startLedger: deployment.startLedger,
-        factory: deployment.factory,
-        capital: deployment.capital,
-        extra: deployment.cctp?.swap ? [deployment.cctp.swap] : [],
-      });
-if (indexer && !onVercel) void indexer.run();
+const source = {
+  server,
+  startLedger: deployment.startLedger,
+  factory: deployment.factory,
+  capital: deployment.capital,
+  extra: deployment.cctp?.swap ? [deployment.cctp.swap] : [],
+};
+const databaseUrl = env.DATABASE_URL || env.POSTGRES_URL;
+const indexer = env.INDEXER === "0" ? null
+  : databaseUrl ? new PostgresIndexer(source, databaseUrl)
+  : new Indexer({
+      ...source,
+      dbPath: onVercel ? ":memory:" : resolve(env.INDEX_DB ?? `data/index-${deployment.network}.db`),
+    });
 
 export const app = new Hono();
 
-// A serverless instance can be frozen between requests. Share one refresh
-// among concurrent reads and never claim full history after RPC retention lapses.
-if (onVercel && indexer) {
+app.onError((error, c) => {
+  if (c.req.method === "GET" && indexer instanceof PostgresIndexer) {
+    console.error("Indexer read failed");
+    return c.json({ error: "History unavailable" }, 503);
+  }
+  console.error(error);
+  return c.json({ error: "Internal server error" }, 500);
+});
+
+// The daily Vercel cron calls /api/indexer even when nobody visits. Requests
+// in the same process share a refresh. Other instances coordinate via Postgres.
+if (indexer instanceof Indexer && !onVercel) {
+  void indexer.run();
+} else if (indexer) {
   let refresh: Promise<void> | undefined;
   let lastSync = 0;
-  async function sync(index: Indexer) {
-    const oldest = (await server.getHealth()).oldestLedger;
-    if (oldest && Math.max(deployment.startLedger, index.indexedLedger() + 1) < oldest) {
-      throw new Error("Deployment history outside the RPC retention window");
-    }
+  async function sync(index: Indexer | PostgresIndexer) {
     for (let i = 0; i < 32; i++) {
       if (await index.step()) {
         lastSync = Date.now();
@@ -141,12 +152,15 @@ if (onVercel && indexer) {
     throw new Error("Indexer catching up");
   }
   app.use("/api/*", async (c, next) => {
-    if (c.req.method === "GET" && c.req.path !== "/api/health" && Date.now() - lastSync > 5000) {
+    if (c.req.method !== "GET" || c.req.path === "/api/health") return next();
+    if (Date.now() - lastSync > 5000) {
       try {
         refresh ??= sync(indexer).finally(() => { refresh = undefined; });
         await refresh;
       } catch (error) {
-        console.error("indexer:", (error as Error).message);
+        // Connection errors can contain database URLs. Never log them verbatim.
+        console.error("Indexer sync failed", error instanceof Error && error.message.startsWith("History gap:")
+          ? error.message : "Check database and RPC availability");
         return c.json({ error: "Full history unavailable" }, 503);
       }
     }
@@ -156,29 +170,35 @@ if (onVercel && indexer) {
 
 const isContract = (id: string) => StrKey.isValidContract(id);
 
-app.get("/api/indexer", (c) => {
+app.get("/api/indexer", async (c) => {
   if (!indexer) return c.json({ error: "Indexer is off" }, 503);
-  return c.json(indexer.status());
+  return c.json({ storage: onVercel ? "temporary" : "sqlite", ...await indexer.status() });
 });
 
-app.get("/api/tills", (c) => {
+app.get("/api/tills", async (c) => {
   if (!indexer) return c.json({ error: "Indexer is off" }, 503);
-  return c.json({ indexedLedger: indexer.indexedLedger(), tills: indexer.tillTotals() });
+  const indexedLedger = await indexer.indexedLedger();
+  return c.json({ indexedLedger, tills: await indexer.tillTotals(indexedLedger) });
 });
 
-app.get("/api/tills/:id/events", (c) => {
+app.get("/api/tills/:id/events", async (c) => {
   if (!indexer) return c.json({ error: "Indexer is off" }, 503);
   const id = c.req.param("id");
   if (!isContract(id)) return c.json({ error: "Invalid till" }, 400);
-  const after = Number(c.req.query("after") ?? 0) || 0;
-  return c.json({ indexedLedger: indexer.indexedLedger(), events: indexer.eventsOf(id, { afterLedger: after }) });
+  const afterLedger = Number(c.req.query("after") ?? 0);
+  if (!Number.isSafeInteger(afterLedger) || afterLedger < 0) return c.json({ error: "Invalid ledger" }, 400);
+  const indexedLedger = await indexer.indexedLedger();
+  const events = await indexer.eventsOf(id, { afterLedger, through: indexedLedger });
+  return c.json({ indexedLedger, events });
 });
 
-app.get("/api/capital/events", (c) => {
+app.get("/api/capital/events", async (c) => {
   if (!indexer) return c.json({ error: "Indexer is off" }, 503);
-  const limit = Math.min(200, Number(c.req.query("limit") ?? 50) || 50);
+  const limit = Math.min(200, Math.max(1, Math.trunc(Number(c.req.query("limit")) || 50)));
   const kinds = ["deposit", "withdraw", "advance", "repayment", "repaid_in_full", "written_off"];
-  return c.json({ indexedLedger: indexer.indexedLedger(), events: indexer.latestOf(deployment.capital, kinds, limit) });
+  const indexedLedger = await indexer.indexedLedger();
+  const events = await indexer.latestOf(deployment.capital, kinds, limit, indexedLedger);
+  return c.json({ indexedLedger, events });
 });
 
 app.get("/api/health", (c) =>
