@@ -50,6 +50,8 @@ function toWallet(k: Kit, contractId: string, storage: import("./passkeySession"
   return {
     kind: "passkey",
     address: contractId,
+    // New Tillfront wallets use the kit's initial context rule for token calls.
+    signStoreAuth: (entry) => k.signAuthEntry(entry, { contextRuleIds: [0] }),
     disconnect: () => k.disconnect().finally(() => storage.close()),
     signTransaction: async () => {
       throw new Error("Passkey wallets sign through the smart account, not a transaction envelope.");

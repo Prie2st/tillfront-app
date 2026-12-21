@@ -16,10 +16,11 @@ import { Local } from "../components/Local";
 import { isCurrency, type Currency } from "../lib/fx";
 import { readOrder, tillInfo } from "../lib/tillinfo";
 
-export function Pay() {
-  const { till: tillId = "", order = "" } = useParams();
+export function Pay({ checkout }: { checkout?: { id: string; cents: number; name: string; expires: number; refresh: () => void } }) {
+  const { till: tillId = "", order: urlOrder = "" } = useParams();
+  const order = checkout?.id ?? urlOrder;
   const [q] = useSearchParams();
-  const amountText = q.get("amount") ?? "";
+  const amountText = checkout ? (checkout.cents / 100).toFixed(2) : q.get("amount") ?? "";
   const cur = isCurrency(q.get("cur")) ? (q.get("cur") as Currency) : null;
   const valid = StrKey.isValidContract(tillId);
   const { data: info } = usePoll(async () => (valid ? tillInfo(tillId) : null), 60000, [tillId]);
@@ -44,8 +45,8 @@ export function Pay() {
       <div className="balance">
         <p className="muted small">
           Pay{" "}
-          {info?.name ? (
-            <b>{info.name}</b>
+          {checkout?.name || info?.name ? (
+            <b>{checkout?.name || info?.name}</b>
           ) : (
             <>
               merchant till {tillId.slice(0, 4)}…{tillId.slice(-4)}
@@ -62,7 +63,8 @@ export function Pay() {
         {(w, account) => (
           <>
             <PayWith
-              shop={info?.name}
+              checkout={checkout}
+              shop={checkout?.name || info?.name}
               wallet={w}
               tillId={tillId}
               order={BigInt(order)}
@@ -81,6 +83,7 @@ export function Pay() {
 const TIP_CHOICES = [0, 10, 15, 20];
 
 function PayWith({
+  checkout,
   shop,
   wallet,
   tillId,
@@ -89,6 +92,7 @@ function PayWith({
   cur,
   tips,
 }: {
+  checkout?: { expires: number; refresh: () => void };
   shop?: string | null;
   wallet: Wallet;
   tillId: string;
@@ -161,6 +165,10 @@ function PayWith({
   const short = data.bal < total && !fromBridged;
 
   async function doPay() {
+    if (checkout && checkout.expires <= Date.now()) {
+      checkout.refresh();
+      throw new Error("This checkout has expired. Return to the shop.");
+    }
     const base = { payer: wallet.address, order_id: order, amount };
     const r = fromBridged
       ? tip > 0n
@@ -170,6 +178,7 @@ function PayWith({
         ? await send(till(tillId, wallet).pay_tip({ ...base, tip }), wallet)
         : await send(till(tillId, wallet).pay(base), wallet);
     setPaid({ hash: r.hash, amount, tip });
+    checkout?.refresh();
     await refresh();
     return r.hash;
   }

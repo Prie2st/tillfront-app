@@ -1,0 +1,684 @@
+import { useState, type FormEvent } from "react";
+import { Link, useSearchParams } from "react-router-dom";
+import { CopyButton, Dialog, Icon, LoadState } from "../components/Workspace";
+import { usePoll } from "../components/ui";
+import { usd } from "../lib/money";
+import type { Wallet } from "../lib/wallet";
+import { tillInfo } from "../lib/tillinfo";
+import {
+  authorize,
+  encodePhoto,
+  endSession,
+  money,
+  orderNumber,
+  photoUrl,
+  request,
+  sessionFor,
+  shopUrl,
+  status,
+  StoreError,
+  type Order,
+  type Product,
+  type Shop,
+} from "../lib/store";
+import { OrderLines, ProductPhoto } from "./Storefront";
+
+type Dashboard = { shop: Shop | null; orders: Order[] };
+type Save = (path: string, body: unknown) => Promise<void>;
+const onFailure = (e: unknown) =>
+  e instanceof StoreError ? e.message : "Please try again or reconnect your wallet.";
+
+export function MerchantStore({ wallet, till }: { wallet: Wallet; till: string }) {
+  const [session, signIn] = useState(() => sessionFor(wallet));
+  const [error, warn] = useState("");
+  const [busy, lock] = useState(false);
+  async function login() {
+    lock(true);
+    warn("");
+    try {
+      signIn(await authorize(wallet, till));
+    } catch (e) {
+      warn(onFailure(e));
+    } finally {
+      lock(false);
+    }
+  }
+  if (!session)
+    return (
+      <div className="welcome center stack store-entry">
+        <img src="/landing/lender-shop.webp" width="172" height="172" alt="" />
+        <h1>Your online store</h1>
+        <p>Share a catalogue, take payments and manage pickup orders from your till.</p>
+        <button className="primary big" disabled={busy} onClick={login}>
+          {busy ? "Verifying…" : "Manage store"}
+          <Icon name="arrow" />
+        </button>
+        <small>Sign once to verify ownership. No transaction is submitted and no funds move.</small>
+        {error && (
+          <div role="alert" className="error">
+            {error}
+          </div>
+        )}
+      </div>
+    );
+  return (
+    <Manage
+      till={till}
+      session={session}
+      logout={() => {
+        endSession(wallet);
+        signIn(undefined);
+      }}
+    />
+  );
+}
+
+function Manage({ till, session, logout }: { till: string; session: string; logout: () => void }) {
+  const [params, setParams] = useSearchParams();
+  const active = params.get("tab") || "Catalogue";
+  const [edit, setEdit] = useState<"shop" | "new" | Product | null>(null);
+  const [selected, select] = useState("");
+  const [term, search] = useState("");
+  const [filter, filterBy] = useState("All");
+  const [name, suggest] = useState("");
+  const auth = async <T,>(path: string, method = "GET", body?: unknown) => {
+    try {
+      return await request<T>("/manage" + path, method, body, session);
+    } catch (e) {
+      if (e instanceof StoreError && e.status === 401) logout();
+      throw e;
+    }
+  };
+  const { data, error, refresh } = usePoll(
+    async () => {
+      const result = await auth<Dashboard>("");
+      if (!result.shop)
+        void tillInfo(till)
+          .then((info) => suggest(info.name ?? ""))
+          .catch(() => {});
+      return result;
+    },
+    12000,
+    [session, till],
+  );
+  const save: Save = async (path, body) => {
+    await auth(path, "PUT", body);
+    await refresh();
+    setEdit(null);
+    select("");
+  };
+  if (!data) return <LoadState label="store" error={error} retry={refresh} />;
+  const { shop, orders } = data;
+  if (!shop)
+    return (
+      <div className="store-setup">
+        <h1>Create your storefront</h1>
+        <p>Give customers a link to browse products and pay for pickup. Your shop starts as a draft.</p>
+        <ShopForm save={save} initial={name} />
+      </div>
+    );
+  const url = shopUrl(shop.slug);
+  const selectedOrder = orders.find((o) => o.id === selected);
+  const products = shop.products.filter((p) =>
+    (p.name + " " + p.category).toLowerCase().includes(term.toLowerCase()),
+  );
+  const visible = orders.filter(
+    (o) =>
+      filter === "All" ||
+      (filter === "Open" ? ["Paid", "Ready for pickup", "Check stock"].includes(status(o)) : filter === status(o)),
+  );
+  return (
+    <section className="store-manager">
+      <div className="spread">
+        <h1>Store</h1>
+        <button onClick={() => setEdit("shop")}>
+          <Icon name="settings" />
+          Edit shop
+        </button>
+      </div>
+      <div className="store-banner">
+        <div>
+          <small>{shop.published ? "Published" : "Draft"} · Pickup</small>
+          <h2>{shop.name}</h2>
+          <small>{url}</small>
+          <div className="row">
+            {shop.published ? (
+              <>
+                <Link className="pill primary" to={url} target="_blank" rel="noopener">
+                  Open shop <Icon name="up" />
+                </Link>
+                <CopyButton value={location.origin + url} label="Copy link" />
+              </>
+            ) : (
+              <button className="primary" onClick={() => setEdit("shop")}>
+                Publish shop
+              </button>
+            )}
+          </div>
+        </div>
+        <img src="/landing/lender-shop.webp" alt="" />
+      </div>
+      <div className="tabs">
+        {["Catalogue", "Orders", "Analytics"].map((t) => (
+          <button key={t} aria-pressed={active === t} onClick={() => setParams({ view: "store", tab: t })}>
+            {t}
+          </button>
+        ))}
+      </div>
+      {error && (
+        <button className="link" onClick={refresh}>
+          Couldn’t update data. Retry
+        </button>
+      )}
+      {active === "Orders" ? (
+        <>
+          <div className="shop-tools spread">
+            <h2>Orders</h2>
+            <select aria-label="Filter orders" value={filter} onChange={(e) => filterBy(e.target.value)}>
+              {["All", "Open", "Awaiting payment", "Completed", "Refunded", "Expired", "Amount mismatch"].map(
+                (f) => (
+                  <option key={f}>{f}</option>
+                ),
+              )}
+            </select>
+          </div>
+          {!visible.length && <p>No orders in this view.</p>}
+          {visible.map((o) => (
+            <button className="store-row store-item" key={o.id} onClick={() => select(o.id)}>
+              <span className="store-icon">
+                <Icon name="receipt" />
+              </span>
+              <span>
+                <b>
+                  {orderNumber(o)} · {money(o.cents)}
+                </b>
+                <small>
+                  {new Date(o.created).toLocaleString([], {
+                    month: "short",
+                    day: "numeric",
+                    hour: "numeric",
+                    minute: "2-digit",
+                  })}
+                </small>
+              </span>
+              <span className="order-status">{status(o)}</span>
+              <Icon name="next" />
+            </button>
+          ))}
+        </>
+      ) : active === "Analytics" ? (
+        <Analytics orders={orders} />
+      ) : (
+        <>
+          <div className="shop-tools spread">
+            <input
+              type="search"
+              placeholder="Search"
+              aria-label="Search products"
+              value={term}
+              onChange={(e) => search(e.target.value)}
+            />
+            <button className="primary" onClick={() => setEdit("new")}>
+              <Icon name="plus" />
+              Add product
+            </button>
+          </div>
+          {!products.length && (
+            <p>
+              {term
+                ? "No matching products."
+                : "Add your first product, then publish your shop to start taking orders."}
+            </p>
+          )}
+          {products.map((p) => (
+            <button key={p.id} className="store-row store-item" onClick={() => setEdit(p)}>
+              <ProductPhoto product={p} />
+              <span>
+                <b>{p.name}</b>
+                <small>
+                  {[
+                    p.category,
+                    !p.active
+                      ? "Hidden"
+                      : p.stock === 0
+                        ? "Sold out"
+                        : p.stock === null
+                          ? "Available"
+                          : p.stock + " in stock",
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </small>
+              </span>
+              <b>{money(p.cents)}</b>
+              <Icon name="next" />
+            </button>
+          ))}
+        </>
+      )}
+      {edit === "shop" && (
+        <Dialog title="Shop details" close={() => setEdit(null)}>
+          <ShopForm shop={shop} save={save} />
+        </Dialog>
+      )}
+      {edit && edit !== "shop" && (
+        <Dialog title={edit === "new" ? "Add product" : "Edit product"} close={() => setEdit(null)}>
+          <ProductForm product={edit === "new" ? undefined : edit} save={save} />
+        </Dialog>
+      )}
+      {selectedOrder && (
+        <Dialog title={"Order " + orderNumber(selectedOrder)} close={() => select("")}>
+          <OrderDetail order={selectedOrder} till={till} save={save} refresh={refresh} />
+        </Dialog>
+      )}
+    </section>
+  );
+}
+
+function Form({
+  children,
+  label,
+  submit,
+  disabled,
+}: {
+  children: React.ReactNode;
+  label: string;
+  submit: () => Promise<void>;
+  disabled?: boolean;
+}) {
+  const [busy, lock] = useState(false);
+  const [error, warn] = useState("");
+  async function handle(e: FormEvent) {
+    e.preventDefault();
+    lock(true);
+    warn("");
+    try {
+      await submit();
+    } catch (err) {
+      warn(onFailure(err));
+    } finally {
+      lock(false);
+    }
+  }
+  return (
+    <form className="stack store-form" onSubmit={handle}>
+      {children}
+      {error && (
+        <div role="alert" className="error">
+          {error}
+        </div>
+      )}
+      <button type="submit" className="primary big" disabled={busy || disabled}>
+        {busy ? "Saving…" : label}
+      </button>
+    </form>
+  );
+}
+
+function ShopForm({ shop, initial, save }: { shop?: Shop; initial?: string; save: Save }) {
+  const [name, setName] = useState<string | undefined>(shop?.name);
+  const title = name ?? initial ?? "";
+  const [slug, setSlug] = useState<string | undefined>(shop?.slug);
+  const link =
+    slug ??
+    title
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "")
+      .slice(0, 40);
+  const [description, describe] = useState(shop?.description ?? "");
+  const [pickup, instruct] = useState(shop?.pickup ?? "");
+  const [published, publish] = useState(shop?.published ?? false);
+  return (
+    <Form
+      label={shop ? "Save changes" : "Create shop"}
+      submit={() => save("/shop", { name: title, slug: link, description, pickup, published })}
+    >
+      <label>
+        Shop name
+        <input required maxLength={60} value={title} onChange={(e) => setName(e.target.value)} />
+      </label>
+      <label>
+        Permanent link
+        <input
+          required
+          disabled={!!shop}
+          maxLength={40}
+          minLength={3}
+          value={link}
+          onChange={(e) => setSlug(e.target.value.toLowerCase())}
+        />
+        <small>
+          {location.origin}/s/{link}
+        </small>
+      </label>
+      <label>
+        About the shop
+        <textarea
+          maxLength={240}
+          rows={2}
+          value={description}
+          onChange={(e) => describe(e.target.value)}
+          placeholder="What do you sell?"
+        />
+      </label>
+      <label>
+        Public pickup instructions
+        <textarea
+          rows={2}
+          maxLength={180}
+          value={pickup}
+          onChange={(e) => instruct(e.target.value)}
+          placeholder="Location and pickup hours"
+        />
+      </label>
+      {shop && (
+        <label className="store-toggle">
+          <input type="checkbox" checked={published} onChange={(e) => publish(e.target.checked)} />
+          Publish storefront
+        </label>
+      )}
+    </Form>
+  );
+}
+
+function ProductForm({ product: p, save }: { product?: Product; save: Save }) {
+  const [name, title] = useState(p?.name ?? "");
+  const [category, group] = useState(p?.category ?? "");
+  const [description, describe] = useState(p?.description ?? "");
+  const [price, priceAt] = useState(p ? (p.cents / 100).toFixed(2) : "");
+  const [stock, quantity] = useState(String(p?.stock ?? ""));
+  const [active, list] = useState(p?.active ?? true);
+  const [image, photo] = useState<string | null | undefined>();
+  const [upload, loading] = useState(false);
+  const [error, warn] = useState("");
+  const preview = image === undefined && p?.photo ? photoUrl(p.photo) : image;
+  return (
+    <Form
+      label={p ? "Save product" : "Add product"}
+      disabled={upload}
+      submit={() =>
+        save("/product", {
+          id: p?.id,
+          revision: p?.revision,
+          name,
+          category,
+          description,
+          active,
+          image,
+          cents: Math.round(Number(price) * 100),
+          stock: stock === "" ? null : Number(stock),
+        })
+      }
+    >
+      <div className="row">
+        {preview && <img className="image-preview" alt="Product preview" src={preview} />}
+        <label className="upload-photo">
+          {upload ? "Processing…" : preview ? "Replace photo" : "Add photo"}
+          <input
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            disabled={upload}
+            onChange={async (e) => {
+              const file = e.currentTarget.files?.[0];
+              if (!file) return;
+              e.currentTarget.value = "";
+              warn("");
+              loading(true);
+              try {
+                photo(await encodePhoto(file));
+              } catch (err) {
+                warn((err as Error).message);
+              } finally {
+                loading(false);
+              }
+            }}
+          />
+        </label>
+        {preview && (
+          <button className="plain" type="button" onClick={() => photo(null)}>
+            Remove
+          </button>
+        )}
+      </div>
+      {error && (
+        <small className="error" role="alert">
+          {error}
+        </small>
+      )}
+      <label>
+        Product name
+        <input required maxLength={70} value={name} onChange={(e) => title(e.target.value)} />
+      </label>
+      <div className="row">
+        <label>
+          Price in USDC
+          <input
+            type="number"
+            inputMode="decimal"
+            min="0.01"
+            max="1000000"
+            step="0.01"
+            required
+            value={price}
+            placeholder="0.00"
+            onChange={(e) => priceAt(e.target.value)}
+          />
+        </label>
+        <label>
+          Stock
+          <input
+            type="number"
+            inputMode="numeric"
+            min="0"
+            step="1"
+            max="1000000"
+            value={stock}
+            placeholder="Unlimited"
+            onChange={(e) => quantity(e.target.value)}
+          />
+        </label>
+      </div>
+      <label>
+        Category
+        <input maxLength={40} value={category} onChange={(e) => group(e.target.value)} />
+      </label>
+      <label>
+        Description
+        <textarea rows={2} maxLength={500} value={description} onChange={(e) => describe(e.target.value)} />
+      </label>
+      <label className="store-toggle">
+        <input type="checkbox" checked={active} onChange={(e) => list(e.target.checked)} />
+        Show in shop
+      </label>
+    </Form>
+  );
+}
+
+function OrderDetail({
+  order: o,
+  till,
+  save,
+  refresh,
+}: {
+  order: Order;
+  till: string;
+  save: Save;
+  refresh: () => Promise<void>;
+}) {
+  const state = status(o);
+  const [issue, warn] = useState("");
+  const [busy, lock] = useState(false);
+  async function check() {
+    lock(true);
+    warn("");
+    try {
+      await request("/order/" + till + "/" + o.key);
+      await refresh();
+    } catch (e) {
+      warn(onFailure(e));
+    } finally {
+      lock(false);
+    }
+  }
+  return (
+    <div className="stack">
+      <b>{state} · Pickup</b>
+      <small>
+        {o.channel === "qr" ? "Payment QR" : "Online checkout"} · {new Date(o.created).toLocaleString()} · {o.id}
+      </small>
+      <OrderLines order={o} />
+      {o.shortage && <small>Stock was short when payment arrived. Check availability before marking ready.</small>}
+      {o.payment && (
+        <Link to={"/receipt/" + till + "/" + o.id} className="link">
+          View receipt <Icon name="up" />
+        </Link>
+      )}
+      {o.payment && (
+        <Link to="/merchant?view=activity" className="link">
+          Manage refunds in Activity <Icon name="arrow" />
+        </Link>
+      )}
+      {issue && <small className="error">{issue}</small>}
+      <button disabled={busy} onClick={check}>
+        {busy ? "Checking…" : "Check payment"}
+      </button>
+      {["Paid", "Check stock", "Ready for pickup"].includes(state) && (
+        <Form
+          label={o.fulfillment === "ready" ? "Complete order" : "Mark ready for pickup"}
+          submit={() => save("/order/" + o.key, { stage: o.fulfillment === "ready" ? "completed" : "ready" })}
+        >
+          {null}
+        </Form>
+      )}
+    </div>
+  );
+}
+
+function Analytics({ orders }: { orders: Order[] }) {
+  const [days, setDays] = useState(7);
+  const [selected, inspect] = useState<number | null>(null);
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const dates = Array.from(
+    { length: days },
+    (_, i) => new Date(today.getFullYear(), today.getMonth(), today.getDate() - days + i + 1),
+  );
+  const step = days === 90 ? 7 : days === 30 ? 3 : 1;
+  const bars = Array<bigint>(Math.ceil(days / step)).fill(0n);
+  const top = new Map<string, { name: string; quantity: number; cents: number }>();
+  let net = 0n,
+    refunds = 0n,
+    qr = 0n,
+    count = 0,
+    units = 0;
+  for (const o of orders) {
+    const p = o.payment;
+    if (!p || p.timestamp < dates[0].getTime() || BigInt(p.amount) !== BigInt(o.cents) * 100000n) continue;
+    const revenue = BigInt(p.amount) + BigInt(p.tip) - BigInt(p.refunded);
+    if (o.channel === "qr") qr += revenue;
+    const bucket = Math.floor((dates.filter((d) => d.getTime() <= p.timestamp).length - 1) / step);
+    bars[bucket] += revenue;
+    net += revenue;
+    refunds += BigInt(p.refunded);
+    count++;
+    for (const l of o.lines) {
+      const item = top.get(l.id) ?? { name: l.name, quantity: 0, cents: 0 };
+      item.quantity += l.quantity;
+      item.cents += l.quantity * l.cents;
+      units += l.quantity;
+      top.set(l.id, item);
+    }
+  }
+  const max = bars.reduce((a, b) => (a > b ? a : b), 1n);
+  const date = (d: Date) => d.toLocaleDateString([], { month: "short", day: "numeric" });
+  const interval = (i: number) =>
+    step === 1
+      ? date(dates[i])
+      : date(dates[i * step]) + " – " + date(dates[Math.min(days - 1, (i + 1) * step - 1)]);
+  return (
+    <div className="shop-analytics">
+      <div className="shop-tools spread">
+        <h2>Store sales</h2>
+        <select
+          aria-label="Date range"
+          value={days}
+          onChange={(e) => {
+            inspect(null);
+            setDays(Number(e.target.value));
+          }}
+        >
+          {[7, 30, 90].map((n) => (
+            <option key={n} value={n}>
+              Last {n} days
+            </option>
+          ))}
+        </select>
+      </div>
+      <div className="chart-panel">
+        <small>Net sales · Test USDC</small>
+        <strong>{usd(net)}</strong>
+        <div className="shop-bars">
+          {bars.map((n, i) => (
+            <button
+              key={i}
+              aria-pressed={selected === i}
+              aria-label={interval(i) + " · " + usd(n)}
+              onClick={() => inspect(selected === i ? null : i)}
+            >
+              <span style={{ height: Number((n * 10000n) / max) / 100 + "%" }} />
+            </button>
+          ))}
+        </div>
+        <div className="spread" aria-live="polite">
+          <small>{selected === null ? date(dates[0]) : interval(selected)}</small>
+          <small>{selected === null ? "Today" : usd(bars[selected])}</small>
+        </div>
+      </div>
+      <dl className="shop-stats">
+        <div>
+          <dt>Paid orders</dt>
+          <dd>{count}</dd>
+        </div>
+        <div>
+          <dt>Average net order</dt>
+          <dd>{count ? usd(net / BigInt(count)) : "—"}</dd>
+        </div>
+        <div>
+          <dt>Items sold</dt>
+          <dd>{units}</dd>
+        </div>
+        <div>
+          <dt>Refunds</dt>
+          <dd>{usd(refunds)}</dd>
+        </div>
+        <div>
+          <dt>Online checkout</dt>
+          <dd>{usd(net - qr)}</dd>
+        </div>
+        <div>
+          <dt>Payment QR</dt>
+          <dd>{usd(qr)}</dd>
+        </div>
+      </dl>
+      <h2>Top products</h2>
+      {[...top]
+        .sort(([, a], [, b]) => b.cents - a.cents)
+        .slice(0, 10)
+        .map(([id, item]) => (
+          <div className="store-row" key={id}>
+            <div>
+              <b>{item.name}</b>
+              <small>{item.quantity} sold</small>
+            </div>
+            <b>{money(item.cents)}</b>
+          </div>
+        ))}
+      {!count && <p>No verified storefront payments yet for these dates.</p>}
+      <small>
+        Catalogue orders only. Net sales include tips and subtract refunds by original payment date. Product totals
+        are before tips and refunds.
+      </small>
+    </div>
+  );
+}

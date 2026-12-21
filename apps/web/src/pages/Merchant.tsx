@@ -1,6 +1,7 @@
 import { ErrorPopup } from "../components/ErrorPopup";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { Register } from "./Sale";
+import { MerchantStore } from "./MerchantStore";
 import { Workspace, Icon, Dialog, LoadState } from "../components/Workspace";
 import { Line, MoneyDialog, exact } from "../components/Actions";
 import { useState } from "react";
@@ -28,6 +29,7 @@ export function Merchant() {
   );
 }
 function MerchantHome({ wallet }: { wallet: Wallet }) {
+  const [query] = useSearchParams();
   const { data, error, refresh } = usePoll(
     async () => ({ id: (await factory().till_of({ merchant: wallet.address })).result }),
     15000,
@@ -60,6 +62,7 @@ function MerchantHome({ wallet }: { wallet: Wallet }) {
         {open.errorPopup}
       </div>
     );
+  if (query.get("view") === "store") return <MerchantStore key={data.id} wallet={wallet} till={data.id} />;
   return <Dashboard wallet={wallet} tillId={data.id} />;
 }
 interface Snapshot {

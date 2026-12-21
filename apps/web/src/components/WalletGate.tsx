@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { endSession } from "../lib/store";
 import {
   connectExtension,
   demoWallet,
@@ -164,6 +165,7 @@ export function WalletGate({
   }, [wallet, addressKey, remember]);
 
   function disconnect() {
+    if (wallet && role === "merchant") endSession(wallet);
     if (wallet?.kind === "passkey") {
       localStorage.removeItem(addressKey);
       void wallet.disconnect?.().catch(() => {

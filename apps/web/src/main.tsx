@@ -14,15 +14,17 @@ import { Pay } from "./pages/Pay";
 import { Lend } from "./pages/Lend";
 import { Receipt } from "./pages/Receipt";
 import { Terminal } from "./pages/Terminal";
+import { Storefront, StoreCheckout } from "./pages/Storefront";
 import "./styles.css";
 import "./workspace.css";
+import "./commerce.css";
 
 function AppLayout() {
   const { pathname, search } = useLocation();
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [pathname, search]);
-  const standalone = /^\/(pay|receipt|terminal)\//.test(pathname);
+  const standalone = /^\/(pay|receipt|terminal|buy)\//.test(pathname);
   return (
     <main className="app">
       {standalone && <SimpleHeader />}
@@ -38,6 +40,8 @@ function App() {
         <Route element={<AppLayout />}>
           <Route path="/reset" element={<ResetWallets />} />
           <Route path="/merchant/*" element={<Merchant />} />
+          <Route path="/s/:slug" element={<Storefront />} />
+          <Route path="/buy/:till/:key" element={<StoreCheckout />} />
           <Route path="/pay/:till/:order" element={<Pay />} />
           <Route path="/receipt/:till/:order" element={<Receipt />} />
           <Route path="/terminal/:till" element={<Terminal />} />

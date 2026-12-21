@@ -7,11 +7,17 @@ import { Local } from "../components/Local";
 import { savedCurrency, type Currency } from "../lib/fx";
 import { readOrder } from "../lib/tillinfo";
 import { toUnits, usd } from "../lib/money";
+import { request, shopUrl } from "../lib/store";
 
 const KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", ".", "0", "⌫"];
 
 /** Keypad + payment QR. Needs no wallet: used by the merchant and by paired staff phones. */
 export function Register({ tillId }: { tillId: string }) {
+  const { data: store } = usePoll(
+    () => request<{ slug: string | null }>("/register/" + tillId),
+    60_000,
+    [tillId],
+  );
   const cur = savedCurrency(tillId);
   const [text, setText] = useState("");
   const [charge, setCharge] = useState<{ order: bigint; amount: string } | null>(null);
@@ -79,6 +85,11 @@ export function Register({ tillId }: { tillId: string }) {
       >
         Charge {valid ? usd(toUnits(text)) : "$0.00"} <Icon name="arrow" />
       </button>
+      {store?.slug && (
+        <a className="link catalogue-link" href={shopUrl(store.slug)} target="_blank" rel="noopener">
+          Sell from catalogue <Icon name="up" />
+        </a>
+      )}
     </div>
   );
 }
