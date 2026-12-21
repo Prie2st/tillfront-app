@@ -61,6 +61,7 @@ test("Postgres rolls back failed writes, deduplicates concurrent syncs and resum
       await assert.rejects(first.step(), { code: "23502" });
       const status = await first.status();
       assert.equal(status.indexedLedger, 0);
+      assert.equal(status.resumedFromLedger, 0);
       assert.equal(status.tills, 0);
       assert.equal(status.events, 0);
       payment.txHash = tx;
@@ -74,6 +75,7 @@ test("Postgres rolls back failed writes, deduplicates concurrent syncs and resum
     const restarted = connect();
     t.after(() => restarted.close());
     await restarted.step();
+    assert.equal((await restarted.status()).resumedFromLedger, 10);
     assert.equal(await restarted.indexedLedger(), 11);
     assert.deepEqual(await restarted.tillTotals(11), [
       { till, merchant: "alice", sales: "9007199254741003", tips: "10", orders: 1, refunds: "0" },
@@ -83,6 +85,7 @@ test("Postgres rolls back failed writes, deduplicates concurrent syncs and resum
     assert.equal((await restarted.latestOf(till, ["paid"], 1, 11))[0].data.order_id, "order");
     health.oldestLedger = health.latestLedger = 13;
     await assert.rejects(restarted.step(), /History gap/);
+    assert.equal((await restarted.status()).resumedFromLedger, 10);
     assert.equal(await restarted.indexedLedger(), 11);
     assert.equal((await restarted.status()).events, 2);
   });

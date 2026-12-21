@@ -1,4 +1,5 @@
-// Vercel supplies the Neon connection to the server at runtime. Redeploy after linking the database.
+// Vercel supplies the database connection at runtime. After redeploying,
+// check /api/indexer for the provider and the ledger loaded on startup.
 import { app } from "../../server/dist/index.js";
 
 export default { fetch: app.fetch };

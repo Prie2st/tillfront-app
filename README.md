@@ -98,7 +98,7 @@ The public Stellar RPC keeps about seven days of contract events. The [indexer](
 
 **On Vercel**, connect a dedicated PostgreSQL database (for example, pooled Neon) to Production using the server-only `DATABASE_URL` or `POSTGRES_URL`, then redeploy. Keep preview databases separate. The [Postgres adapter](apps/server/src/postgres.ts) creates its tables on first use and backfills from the deployment's start ledger. A different factory or start ledger gets a separate history. No manual schema changes are needed.
 
-1. Request `GET /api/indexer` after deployment. Verify `storage` is `postgres`, check event and till counts and confirm the ledger advances on later requests. Without a connection string, Vercel reports `temporary` and each cold start depends on RPC retention.
+1. Request `GET /api/indexer` after deployment. Verify `storage` is `postgres`, check event and till counts and confirm the ledger advances on later requests. On Neon, look for `provider` set to `neon`. The `resumedFromLedger` field shows the checkpoint this server instance read before syncing (zero for an empty database). Without a connection string, Vercel reports `temporary` and each cold start depends on RPC retention.
 2. Production runs a daily sync via Vercel Cron (scheduled in the 03:00 UTC hour). History requests also refresh the index. Monitor the ledger and cron results, and enable database backups. A failed database connection returns HTTP 503 without switching to temporary storage.
 3. If the next ledger has expired, indexing stops at the last complete window. Use an RPC with the missing range or restore a more recent complete backup before retrying. Never advance the checkpoint past missing events.
 

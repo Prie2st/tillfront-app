@@ -22,6 +22,7 @@ export class PostgresIndexer {
   private pool: Pool;
   private deployment: string;
   private ready?: Promise<void>;
+  private resumedFromLedger?: number;
 
   constructor(private cfg: Source, connectionString: string) {
     this.deployment = `testnet:${cfg.factory}:${cfg.startLedger}`;
@@ -64,6 +65,8 @@ export class PostgresIndexer {
       `SELECT ledger, ARRAY(SELECT id FROM tillfront_tills WHERE deployment=$1 ORDER BY ledger,id) AS ids
        FROM tillfront_checkpoints WHERE deployment=$1`, [this.deployment],
     );
+    // Keep the first committed checkpoint this instance saw, before any backfill.
+    this.resumedFromLedger ??= Number(state.ledger);
     // Fetch outside the transaction. Never hold a database lock during RPC calls.
     const batch = await nextWindow(this.cfg, Number(state.ledger), state.ids);
     if (!batch) return true;
@@ -99,12 +102,15 @@ export class PostgresIndexer {
   async status() {
     const {rows: [row]} = await this.pool.query(
       `SELECT ledger, synced_at,
+       EXISTS (SELECT 1 FROM pg_settings WHERE name LIKE 'neon.%') AS is_neon,
        (SELECT count(*) FROM tillfront_tills WHERE deployment=$1) AS tills,
        (SELECT count(*) FROM tillfront_events WHERE deployment=$1) AS events
        FROM tillfront_checkpoints WHERE deployment=$1`, [this.deployment],
     );
     return {
-      storage: "postgres", indexedLedger: Number(row.ledger), startLedger: this.cfg.startLedger,
+      storage: "postgres", provider: row.is_neon ? "neon" : undefined,
+      resumedFromLedger: this.resumedFromLedger,
+      indexedLedger: Number(row.ledger), startLedger: this.cfg.startLedger,
       syncedAt: row.synced_at, tills: Number(row.tills), events: Number(row.events), gaps: [], lastError: null,
     };
   }
