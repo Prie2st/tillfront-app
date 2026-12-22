@@ -16,7 +16,7 @@ import {
   type Product,
   type Shop,
 } from "../lib/store";
-import { usd } from "../lib/money";
+import { exact } from "../components/Actions";
 import { Pay } from "./Pay";
 
 export function ProductPhoto({ product: p }: { product: Product }) {
@@ -79,10 +79,20 @@ function Browse({ shop, refresh }: { shop: Shop; refresh: () => void }) {
   const [issue, warn] = useState("");
   const [busy, lock] = useState(false);
   const [qr, setQr] = useState("");
+  const [last, track] = useState(() => {
+    try {
+      const url = localStorage.getItem(storeKey(shop.till) + ".last");
+      return url?.startsWith(orderUrl(shop.till, "")) ? url : "";
+    } catch {
+      return "";
+    }
+  });
+  const hasPhotos = shop.products.some((p) => p.photo);
   const categories = [...new Set(shop.products.map((p) => p.category).filter(Boolean))];
+  const selectedCategory = categories.includes(category) ? category : "";
   const items = shop.products.filter(
     (p) =>
-      (!category || category === p.category) &&
+      (!selectedCategory || selectedCategory === p.category) &&
       [p.name, p.category, p.description].join(" ").toLowerCase().includes(term.trim().toLowerCase()),
   );
   const lines = shop.products.filter((p) => cart[p.id] > 0);
@@ -94,7 +104,11 @@ function Browse({ shop, refresh }: { shop: Shop; refresh: () => void }) {
     const next = { ...cart, [p.id]: value };
     if (!value) delete next[p.id];
     setCart(next);
-    localStorage.setItem(storeKey(shop.till), JSON.stringify(next));
+    try {
+      localStorage.setItem(storeKey(shop.till), JSON.stringify(next));
+    } catch {
+      /* Browsing can continue with the in-memory cart. */
+    }
     warn("");
   }
   const picker = (p: Product) => (
@@ -109,8 +123,13 @@ function Browse({ shop, refresh }: { shop: Shop; refresh: () => void }) {
         items: lines.map((p) => ({ id: p.id, cents: p.cents, quantity: cart[p.id] })),
       });
       const url = orderUrl(shop.till, key);
-      localStorage.removeItem(storeKey(shop.till));
-      localStorage.setItem(storeKey(shop.till) + ".last", url);
+      track(url);
+      try {
+        localStorage.removeItem(storeKey(shop.till));
+        localStorage.setItem(storeKey(shop.till) + ".last", url);
+      } catch {
+        /* A storage error must not interrupt an order already reserved. */
+      }
       setCart({});
       show(null);
       if (asQr) setQr(url);
@@ -122,7 +141,6 @@ function Browse({ shop, refresh }: { shop: Shop; refresh: () => void }) {
       lock(false);
     }
   }
-  const last = localStorage.getItem(storeKey(shop.till) + ".last");
   return (
     <div className="public-shop">
       <header className="spread">
@@ -142,69 +160,95 @@ function Browse({ shop, refresh }: { shop: Shop; refresh: () => void }) {
           </button>
         </div>
       </header>
-      <div className="shop-hero">
+      <section className="shop-hero">
         <div>
           <small>
-            <span className="tf-dot" /> Stellar testnet · Pickup
+            <span className="tf-dot" /> Pickup only · Test payments
           </small>
           <h1>{shop.name}</h1>
           {shop.description && <p>{shop.description}</p>}
-          {shop.pickup && <small>{shop.pickup}</small>}
+          {shop.pickup && (
+            <small className="pickup-info">
+              <Icon name="shop" />
+              {shop.pickup}
+            </small>
+          )}
         </div>
         <img src="/landing/lender-shop.webp" alt="" width="800" height="800" />
-      </div>
+      </section>
       <div className="shop-tools spread">
         <h2>Catalogue</h2>
-        <input
-          type="search"
-          aria-label="Search products"
-          placeholder="Search products"
-          value={term}
-          onChange={(e) => search(e.target.value)}
-        />
+        <div className="shop-search">
+          <Icon name="search" />
+          <input
+            type="search"
+            aria-label="Search products"
+            placeholder="Search products"
+            value={term}
+            onChange={(e) => search(e.target.value)}
+          />
+        </div>
       </div>
       {categories.length > 0 && (
         <div className="shop-filters">
           {["", ...categories].map((cat) => (
-            <button key={cat} aria-pressed={cat === category} onClick={() => filter(cat)}>
+            <button key={cat} aria-pressed={cat === selectedCategory} onClick={() => filter(cat)}>
               {cat || "All"}
             </button>
           ))}
         </div>
       )}
-      <div className="shop-products">
+      <div className={"shop-products" + (hasPhotos ? "" : " text-menu")}>
         {items.map((p) => (
           <article key={p.id}>
-            <button className="photo-button" onClick={() => show(p)} aria-label={"View " + p.name}>
-              <ProductPhoto product={p} />
-            </button>
-            <div className="spread">
-              <div>
-                <h3>{p.name}</h3>
-                <small>
-                  {money(p.cents)}
-                  {p.stock === 0 ? " · Sold out" : ""}
-                </small>
-              </div>
-              {cart[p.id] ? (
-                picker(p)
-              ) : (
-                <button
-                  className="round"
-                  disabled={p.stock === 0}
-                  onClick={() => change(p, 1)}
-                  aria-label={"Add " + p.name}
-                >
-                  <Icon name="plus" />
+            <div className="product-view">
+              {hasPhotos && (
+                <button className="photo-button" onClick={() => show(p)} aria-label={"View " + p.name}>
+                  <ProductPhoto product={p} />
                 </button>
               )}
+              <div className="product-action">
+                {cart[p.id] ? (
+                  picker(p)
+                ) : p.stock === 0 ? (
+                  <span>Sold out</span>
+                ) : (
+                  <button className="round" onClick={() => change(p, 1)} aria-label={"Add " + p.name}>
+                    <Icon name="plus" />
+                  </button>
+                )}
+              </div>
+            </div>
+            <div className="product-caption">
+              <h3>
+                <button className="plain" onClick={() => show(p)}>
+                  {p.name}
+                </button>
+              </h3>
+              {!hasPhotos && p.description && <small>{p.description}</small>}
+              <span>{money(p.cents)}</span>
             </div>
           </article>
         ))}
       </div>
       {!items.length && (
         <p className="center">
-          {shop.products.length ? "No matching products." : "No products available right now."}
+          {shop.products.length ? (
+            <>
+              No matching products.{" "}
+              <button
+                className="link"
+                onClick={() => {
+                  search("");
+                  filter("");
+                }}
+              >
+                Clear filters
+              </button>
+            </>
+          ) : (
+            "No products available right now."
+          )}
         </p>
       )}
       {count > 0 && (
@@ -217,7 +261,7 @@ function Browse({ shop, refresh }: { shop: Shop; refresh: () => void }) {
       {modal && modal !== "cart" && (
         <Dialog title={modal.name} close={() => show(null)}>
           <div className="stack product-detail">
-            <ProductPhoto product={modal} />
+            {modal.photo && <ProductPhoto product={modal} />}
             {modal.description && <p>{modal.description}</p>}
             <div className="spread">
               <b>{money(modal.cents)}</b>
@@ -238,7 +282,7 @@ function Browse({ shop, refresh }: { shop: Shop; refresh: () => void }) {
       )}
       {modal === "cart" && (
         <Dialog title="Your cart" close={() => show(null)} busy={busy}>
-          <div className="stack">
+          <div className="stack shop-cart">
             {unavailable && <small>Items no longer listed have been left out.</small>}
             {lines.map((p) => (
               <div key={p.id} className="store-row">
@@ -257,14 +301,15 @@ function Browse({ shop, refresh }: { shop: Shop; refresh: () => void }) {
               </>
             ) : (
               <>
-                <div className="spread">
-                  <b>Total · Test USDC</b>
+                <div className="spread cart-total">
+                  <b>Total in test USDC</b>
                   <h2>{money(total)}</h2>
                 </div>
-                <small>
-                  Pickup at {shop.name}. {shop.pickup}
-                </small>
-                <small>Items are held for 15 minutes at checkout.</small>
+                <div className="cart-pickup">
+                  <b>Pickup at {shop.name}</b>
+                  {shop.pickup && <small>{shop.pickup}</small>}
+                  <small>We’ll hold your items for 15 minutes once you start checkout.</small>
+                </div>
                 {(issue || invalid) && (
                   <div className="error" role="alert">
                     {issue || "Reduce the quantity to match available stock."}
@@ -274,7 +319,7 @@ function Browse({ shop, refresh }: { shop: Shop; refresh: () => void }) {
                   {busy ? "Preparing…" : "Checkout"} <Icon name="arrow" />
                 </button>
                 <button disabled={busy || invalid} onClick={() => checkout(true)}>
-                  Show payment QR
+                  Show QR code to pay on another device
                 </button>
               </>
             )}
@@ -334,7 +379,7 @@ export function OrderLines({ order }: { order: Order }) {
           <b>{money(l.cents * l.quantity)}</b>
         </div>
       ))}
-      <div className="spread">
+      <div className="spread subtotal">
         <b>Subtotal</b>
         <b>{money(order.cents)}</b>
       </div>
@@ -343,18 +388,20 @@ export function OrderLines({ order }: { order: Order }) {
           {BigInt(order.payment.tip) > 0n && (
             <div className="spread">
               <span>Tip</span>
-              <b>{usd(order.payment.tip)}</b>
+              <b>{exact(BigInt(order.payment.tip))}</b>
             </div>
           )}
           {BigInt(order.payment.refunded) > 0n && (
             <div className="spread">
               <span>Refunded</span>
-              <b>{usd(order.payment.refunded)}</b>
+              <b>{exact(BigInt(order.payment.refunded))}</b>
             </div>
           )}
           <div className="spread">
             <b>Net paid</b>
-            <b>{usd(BigInt(order.payment.amount) + BigInt(order.payment.tip) - BigInt(order.payment.refunded))}</b>
+            <b>
+              {exact(BigInt(order.payment.amount) + BigInt(order.payment.tip) - BigInt(order.payment.refunded))}
+            </b>
           </div>
         </>
       )}
@@ -375,51 +422,67 @@ export function StoreCheckout() {
   if (!data) return <LoadState label="order" error={error} retry={refresh} />;
   const { order, name, pickup, slug } = data;
   const closed = !!order.payment || order.expires <= Math.max(Date.now(), now);
+  const state = status(order);
+  const instructions: Record<string, string> = {
+    "Amount mismatch": "The payment doesn’t match your order. Contact the shop before pickup.",
+    "Check stock": "The shop needs to confirm stock. Check with them before pickup.",
+    Paid: "Your payment arrived. Check back here to see when your order is ready.",
+    "Ready for pickup": "Show your order number at the shop to collect your items.",
+    Completed: "Your order has been collected.",
+    Refunded: "The shop returned your payment to your wallet.",
+    Expired: "The 15-minute hold ended. Return to the shop to start a new order.",
+  };
   return (
-    <div className="store-checkout">
-      <Link to={shopUrl(slug)} className="link">
-        ← {name}
+    <div className={"store-checkout" + (closed ? " finished" : "")}>
+      <Link to={shopUrl(slug)} className="shop-back">
+        <Icon name="back" />
+        {name}
       </Link>
-      <div className="spread">
-        <h2>Order {orderNumber(order)}</h2>
-        <span className="order-status" role="status">
-          {status(order)}
-        </span>
-      </div>
-      <OrderLines order={order} />
-      <p>
-        Pickup at {name}. {pickup}
-      </p>
-      {error && <button onClick={refresh}>Retry order check</button>}
-      {closed ? (
-        <div className="stack">
-          {order.payment ? (
-            <>
-              <p>
-                {status(order) === "Amount mismatch"
-                  ? "Ask the shop to review the payment before pickup."
-                  : "Save this link to check your order status."}
-              </p>
-              <Link className="primary pill" to={"/receipt/" + till + "/" + order.id}>
-                View receipt <Icon name="receipt" />
+      <h1>{closed ? "Order " + orderNumber(order) : "Checkout"}</h1>
+      <div className="checkout-layout">
+        <section className="checkout-summary">
+          <div className="spread">
+            <h2>{closed ? "Order summary" : "Order " + orderNumber(order)}</h2>
+            <span className="order-status" role="status" data-status={state}>
+              {state}
+            </span>
+          </div>
+          <OrderLines order={order} />
+          <div className="pickup-details">
+            <Icon name="shop" />
+            <div>
+              <b>Pickup at {name}</b>
+              {pickup && <small>{pickup}</small>}
+              {!closed && (
+                <small>
+                  Items held until{" "}
+                  {new Date(order.expires).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}.
+                </small>
+              )}
+            </div>
+          </div>
+          {error && <button onClick={refresh}>Retry order check</button>}
+        </section>
+        {closed ? (
+          <div className="stack">
+            <p role="status">{instructions[state]}</p>
+            {order.payment ? (
+              <>
+                <Link className="primary pill" to={"/receipt/" + till + "/" + order.id}>
+                  View receipt <Icon name="receipt" />
+                </Link>
+                <CopyButton label="Copy tracking link" value={location.href} />
+              </>
+            ) : (
+              <Link className="primary pill" to={shopUrl(slug)}>
+                Return to shop
               </Link>
-              <CopyButton label="Copy tracking link" value={location.href} />
-            </>
-          ) : (
-            <Link className="primary pill" to={shopUrl(slug)}>
-              Return to shop
-            </Link>
-          )}
-        </div>
-      ) : (
-        <>
-          <small>
-            Items held until{" "}
-            {new Date(order.expires).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}.
-          </small>
+            )}
+          </div>
+        ) : (
           <Pay checkout={{ id: order.id, cents: order.cents, name, expires: order.expires, refresh }} />
-        </>
-      )}
+        )}
+      </div>
     </div>
   );
 }

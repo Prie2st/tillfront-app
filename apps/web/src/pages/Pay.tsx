@@ -16,11 +16,15 @@ import { Local } from "../components/Local";
 import { isCurrency, type Currency } from "../lib/fx";
 import { readOrder, tillInfo } from "../lib/tillinfo";
 
-export function Pay({ checkout }: { checkout?: { id: string; cents: number; name: string; expires: number; refresh: () => void } }) {
+export function Pay({
+  checkout,
+}: {
+  checkout?: { id: string; cents: number; name: string; expires: number; refresh: () => void };
+}) {
   const { till: tillId = "", order: urlOrder = "" } = useParams();
   const order = checkout?.id ?? urlOrder;
   const [q] = useSearchParams();
-  const amountText = checkout ? (checkout.cents / 100).toFixed(2) : q.get("amount") ?? "";
+  const amountText = checkout ? (checkout.cents / 100).toFixed(2) : (q.get("amount") ?? "");
   const cur = isCurrency(q.get("cur")) ? (q.get("cur") as Currency) : null;
   const valid = StrKey.isValidContract(tillId);
   const { data: info } = usePoll(async () => (valid ? tillInfo(tillId) : null), 60000, [tillId]);
@@ -42,30 +46,35 @@ export function Pay({ checkout }: { checkout?: { id: string; cents: number; name
 
   return (
     <div className="till checkout">
-      <div className="balance">
-        <p className="muted small">
-          Pay{" "}
-          {checkout?.name || info?.name ? (
-            <b>{checkout?.name || info?.name}</b>
-          ) : (
-            <>
-              merchant till {tillId.slice(0, 4)}…{tillId.slice(-4)}
-            </>
-          )}
-        </p>
-        <strong>{exact(amount)}</strong>
-        <p className="muted small">
-          <Local units={amount} cur={cur} prefix="≈ " />
-          {cur && " · "}USDC on Stellar testnet · order {order}
-        </p>
-      </div>
+      {!checkout && (
+        <div className="balance">
+          <p className="muted small">
+            Pay{" "}
+            {info?.name ? (
+              <b>{info.name}</b>
+            ) : (
+              <>
+                merchant till {tillId.slice(0, 4)}…{tillId.slice(-4)}
+              </>
+            )}
+          </p>
+          <strong>{exact(amount)}</strong>
+          <p className="muted small">
+            <Local units={amount} cur={cur} prefix="≈ " />
+            {cur && " · "}Test USDC · Order #{order.slice(-6)}
+          </p>
+        </div>
+      )}
+      <h2 className="pay-title">Payment</h2>
+      <p className="payment-note">Pay with test dollars (USDC) on Stellar. No real money moves.</p>
       <WalletGate role="customer">
-        {(w, account) => (
+        {(w, account, sponsorAvailable) => (
           <>
             <PayWith
               checkout={checkout}
               shop={checkout?.name || info?.name}
               wallet={w}
+              sponsorAvailable={sponsorAvailable}
               tillId={tillId}
               order={BigInt(order)}
               amount={amount}
@@ -84,6 +93,7 @@ const TIP_CHOICES = [0, 10, 15, 20];
 
 function PayWith({
   checkout,
+  sponsorAvailable,
   shop,
   wallet,
   tillId,
@@ -93,6 +103,7 @@ function PayWith({
   tips,
 }: {
   checkout?: { expires: number; refresh: () => void };
+  sponsorAvailable?: boolean;
   shop?: string | null;
   wallet: Wallet;
   tillId: string;
@@ -144,6 +155,14 @@ function PayWith({
       </div>
     );
   }
+  if (wallet.kind === "passkey" && sponsorAvailable === false) {
+    return (
+      <p className="notice small" role="status">
+        Passkey payments are unavailable here. Open your wallet below, disconnect it and choose the demo or a
+        browser wallet to pay.
+      </p>
+    );
+  }
   let invalid = false;
   let tip = 0n;
   if (tips) {
@@ -187,7 +206,9 @@ function PayWith({
     <div className="stack">
       {tips && (
         <div className="tips">
-          <h2>Add a tip</h2>
+          <h2>
+            Add a tip <small>Optional</small>
+          </h2>
           <div className="tip-options">
             {TIP_CHOICES.map((p) => (
               <button
@@ -218,8 +239,8 @@ function PayWith({
         </div>
       )}
       <div>
-        <Line label="Wallet balance">{exact(data.bal)}</Line>
-        {data.xbal > 0n && <Line label="Bridged USDC">{exact(data.xbal)}</Line>}
+        <Line label="Available in your wallet">{exact(data.bal)}</Line>
+        {data.xbal > 0n && <Line label="USDC from another network">{exact(data.xbal)}</Line>}
         {tip > 0n && <Line label="Tip">{exact(tip)}</Line>}
         <Line label="Total" hint={<Local units={total} cur={cur} prefix="≈ " />}>
           {exact(total)}
@@ -227,11 +248,11 @@ function PayWith({
       </div>
       {short && (
         <>
-          <small>Insufficient USDC. Add test funds to continue.</small>
+          <small role="status">You need {exact(total - data.bal)} more in your wallet to pay.</small>
           {wallet.kind !== "extension" && <Faucet address={wallet.address} refresh={refresh} />}
           {DEPLOYMENT.cctp && (
             <button disabled={invalid} onClick={() => setShowXChain(true)}>
-              Pay from another chain <Icon name="next" />
+              Use another network <Icon name="next" />
             </button>
           )}
         </>
@@ -254,8 +275,8 @@ function PayWith({
         {pay.busy ? "Confirming…" : "Pay " + exact(total)}
       </button>
       <small className="center">
-        {fromBridged ? "Using bridged USDC. " : ""}No card fees
-        {wallet.kind === "passkey" ? " · Network fee sponsored" : ""}
+        {fromBridged ? "Paying with USDC from another network. " : ""}
+        {wallet.kind === "passkey" ? "Tillfront covers the network fee." : "Test payment only · No card fees"}
       </small>
       {pay.errorPopup}
       {error && (

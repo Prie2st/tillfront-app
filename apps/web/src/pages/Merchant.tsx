@@ -43,8 +43,7 @@ function MerchantHome({ wallet }: { wallet: Wallet }) {
         <img src="/till-wallet.svg" width="150" alt="" />
         <h1>Create your till</h1>
         <p>
-          Your wallet is connected. Approve one Stellar testnet transaction to open a till that only you can
-          withdraw from.
+          Your till collects customer payments. Approve the setup once on Stellar testnet. Only you can move money from the till to your wallet.
         </p>
         <button
           className="primary big"
@@ -136,7 +135,7 @@ function Dashboard({ wallet, tillId }: { wallet: Wallet; tillId: string }) {
       <div className="spread">
         <h1>My till</h1>
         <a className="address" href={EXPLORER_CONTRACT + tillId} target="_blank" rel="noreferrer">
-          {shortAddr(tillId)} <Icon name="up" />
+          View on Stellar <Icon name="up" />
         </a>
       </div>
       {s ? (
@@ -145,7 +144,7 @@ function Dashboard({ wallet, tillId }: { wallet: Wallet; tillId: string }) {
             <span>Till balance</span>
             <strong>{usd(s.balance)}</strong>
             <small>
-              USDC <Local units={s.balance} cur={savedCurrency(tillId)} prefix="≈ " />
+              Test USDC <Local units={s.balance} cur={savedCurrency(tillId)} prefix="≈ " />
             </small>
           </div>
           <div className="actions">
@@ -165,7 +164,7 @@ function Dashboard({ wallet, tillId }: { wallet: Wallet; tillId: string }) {
             </>
           )}
           <div className="tabs">
-            {["Overview", "Activity", "Yield"].map((t) => (
+            {["Overview", "Activity", "Earnings"].map((t) => (
               <button key={t} aria-pressed={t === tab} onClick={() => setTab(t)}>
                 {t}
               </button>
@@ -174,14 +173,14 @@ function Dashboard({ wallet, tillId }: { wallet: Wallet; tillId: string }) {
           <div className="reveal" key={tab}>
             {tab === "Overview" ? (
               <>
-                <Line label="Ready to spend" hint="Held in your till">
+                <Line label="Available in your till" hint="Ready to withdraw">
                   {usd(s.idle)}
                 </Line>
                 <Line
-                  label="Earning in Blend"
+                  label="Earning interest in Blend"
                   hint={
                     <button className="link" onClick={() => show("yield")}>
-                      Manage yield
+                      Manage earnings
                     </button>
                   }
                 >
@@ -189,20 +188,20 @@ function Dashboard({ wallet, tillId }: { wallet: Wallet; tillId: string }) {
                 </Line>
                 <Line
                   label="Recent sales"
-                  hint={s.activePeriods + " of " + cfg.window_periods + " periods with sales"}
+                  hint={s.activePeriods + " of " + cfg.window_periods + " sales periods active"}
                 >
                   {usd(s.sales)}
                 </Line>
-                <Line label="Wallet balance" hint={shortAddr(wallet.address)}>
+                <Line label="Your wallet" hint={"Separate from your till · " + shortAddr(wallet.address)}>
                   {usd(s.wallet)}
                 </Line>
               </>
-            ) : tab === "Yield" ? (
+            ) : tab === "Earnings" ? (
               <>
                 <Line label="Earning in Blend">{usd(s.invested)}</Line>
-                <Line label="Keep ready">{exact(s.keepIdle)}</Line>
-                <p>Funds above your reserve can earn yield in Blend. Withdrawals pull funds back automatically.</p>
-                <button onClick={() => show("yield")}>Manage yield</button>
+                <Line label="Keep in your till">{exact(s.keepIdle)}</Line>
+                <p>Blend is a lending pool. Money above the amount you keep in your till can earn interest there. Withdrawing brings funds back automatically.</p>
+                <button onClick={() => show("yield")}>Manage earnings</button>
               </>
             ) : (
               <ActivityCard {...props} compact />
@@ -225,17 +224,16 @@ function Dashboard({ wallet, tillId }: { wallet: Wallet; tillId: string }) {
           )}
           {modal === "yield" && (
             <MoneyDialog
-              title="Manage yield"
+              title="Manage earnings"
               close={close}
-              action="Keep ready"
+              action="Keep in till"
               zero
               domain="till"
               initial={fromUnits(s.keepIdle, 2, 7).replaceAll(",", "")}
               summary={(value) => (
                 <>
                   <p>
-                    Set the amount to keep ready. The rest goes into Blend. Saving and rebalancing require two
-                    approvals.
+                    Choose how much to keep in the till. The rest goes into Blend to earn interest. You’ll approve the setting first, then the transfer.
                   </p>
                   <Line label="Target in Blend">{exact(s.balance > value ? s.balance - value : 0n)}</Line>
                 </>
@@ -315,8 +313,7 @@ function AdvanceCard({
             </button>
           ) : (
             <p className="notice">
-              You need sales in at least {cfg.min_active_periods} of the last {cfg.window_periods} periods to
-              qualify. Each testnet period lasts {DEPLOYMENT.periodSecs / 60} minutes.
+              To qualify, make a sale in at least {cfg.min_active_periods} of the last {cfg.window_periods} sales periods. Each period lasts {DEPLOYMENT.periodSecs / 60} minutes in test mode.
             </p>
           )}
           <Line label="Periods with sales">

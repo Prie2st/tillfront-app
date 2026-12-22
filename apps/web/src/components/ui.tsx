@@ -3,6 +3,16 @@ import { ErrorPopup } from "./ErrorPopup";
 import { explain, type ErrorSource } from "../lib/errors";
 import { EXPLORER_TX } from "../lib/config";
 
+// Only hide a funding action when the server explicitly reports it is unavailable.
+export function useDemoServices() {
+  return usePoll(async () => {
+    const res = await fetch("/api/health");
+    if (!res.ok) return null;
+    const health = await res.json();
+    return { faucet: health.faucet !== null, sponsor: health.sponsor !== null };
+  }, 60_000, []).data;
+}
+
 export function TxLink({ hash, label = "View transaction" }: { hash?: string; label?: string }) {
   if (!hash) return null;
   return (

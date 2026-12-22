@@ -44,9 +44,9 @@ export function Receipt() {
           <Icon name="check" />
         </span>
         <h1>Payment receipt</h1>
-        <h2 style={{ textAlign: "center", margin: "4px 0 2px" }}>{info.name ?? `Till ${shortAddr(tillId)}`}</h2>
-        <p className="muted small" style={{ textAlign: "center" }}>
-          {new Date(o.timestamp * 1000).toLocaleString()} · order {order}
+        <h2>{info.name ?? `Till ${shortAddr(tillId)}`}</h2>
+        <p className="muted small">
+          {new Date(o.timestamp * 1000).toLocaleString()} · Order #{order.slice(-6)}
         </p>
         <table>
           <tbody>
@@ -87,9 +87,11 @@ export function Receipt() {
           </tbody>
         </table>
         <p className="muted small">
-          Paid by <code>{shortAddr(o.payer)}</code> on Stellar testnet. Card fees: none.
+          Paid with test USDC on Stellar. No real money moved.
         </p>
-        <p className="small">
+        <details className="small receipt-details">
+          <summary>Payment details</summary>
+          <p className="small">Order {order}<br />Paid by <code>{shortAddr(o.payer)}</code> · No card fees</p>
           {data.tx ? (
             <a href={EXPLORER_TX + data.tx} target="_blank" rel="noreferrer">
               Payment transaction ↗
@@ -107,8 +109,8 @@ export function Receipt() {
               </a>
             </span>
           ))}
-        </p>
-        <div className="stack noprint" style={{ justifyContent: "center" }}>
+        </details>
+        <div className="stack noprint">
           <button className="primary big" onClick={() => window.print()}>
             Print / save as PDF
           </button>

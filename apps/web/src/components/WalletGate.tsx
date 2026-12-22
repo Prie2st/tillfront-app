@@ -21,6 +21,7 @@ import { explain } from "../lib/errors";
 import { ErrorPopup, type ErrorNotice } from "./ErrorPopup";
 import { Dialog, CopyButton, Icon, SimpleHeader } from "./Workspace";
 import { shortAddr } from "../lib/money";
+import { useDemoServices } from "./ui";
 
 export function WalletGate({
   role,
@@ -28,7 +29,7 @@ export function WalletGate({
   guest,
 }: {
   role: Role;
-  children: (w: Wallet, account: ReactNode) => ReactNode;
+  children: (w: Wallet, account: ReactNode, sponsorAvailable?: boolean) => ReactNode;
   guest?: (connect: ReactNode) => ReactNode;
 }) {
   const [step, setStep] = useState<"options" | "passkey">("options");
@@ -43,10 +44,11 @@ export function WalletGate({
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<ErrorNotice | null>(null);
   const [needsTrust, setNeedsTrust] = useState(false);
+  const services = useDemoServices();
 
   async function useDemo() {
     setError(null);
-    setBusy("Connecting demo wallet…");
+    setBusy("Opening your demo…");
     try {
       const w = demoWallet(role);
       await prepareDemoWallet(w, setBusy);
@@ -188,7 +190,7 @@ export function WalletGate({
   }
 
   const status = busy && (
-    <p className="small muted" role="status">
+    <p className="small muted" role="status" aria-live="polite">
       <i className="spinner" /> {busy}
     </p>
   );
@@ -203,35 +205,42 @@ export function WalletGate({
       <div className="choices" key={step}>
         {step === "options" ? (
           <>
+            <button className="primary big demo-action" disabled={!!busy} onClick={useDemo}>
+              {rememberedChoice(role) === "demo" ? "Continue demo" : "Try the demo"}
+              <Icon name="arrow" />
+            </button>
+            <small className="choice-hint">
+              {role === "customer" && services?.faucet === false
+                ? "You’ll need test USDC. Free top-ups are off on this site."
+                : "We’ll set up a test wallet in this browser. No app needed."}
+            </small>
+            <div className="or">or</div>
             <button
-              className="primary big"
+              className="big"
               disabled={!!busy}
               onClick={() => {
                 setStep("passkey");
                 setError(null);
               }}
             >
-              Continue with passkey <Icon name="arrow" />
+              <Icon name="key" /> Continue with passkey
             </button>
             <button className="big" disabled={!!busy} onClick={useExtension}>
               <Icon name="browser" />
               Connect browser wallet
             </button>
-            <div className="or">or</div>
-            <button className="plain demo-action" disabled={!!busy} onClick={useDemo}>
-              <Icon name="demo" />
-              Try a demo wallet
-            </button>
-            <small>Uses test funds and stays in this browser.</small>
             <details className="small">
-              <summary>Supported wallets</summary>
+              <summary>Which option should I use?</summary>
+              <p>A wallet holds your test balance. Choose the demo to try Tillfront, or use a passkey to sign in with your device.</p>
               <p>Use Freighter, LOBSTR, xBull or another Stellar wallet set to Testnet.</p>
             </details>
           </>
         ) : (
           <>
             <p className="muted">
-              Use Face ID, your fingerprint or Windows Hello. Passkey transactions require a fee sponsor.
+              Sign in with Face ID, a fingerprint or Windows Hello. {services?.sponsor === false
+                ? "Passkey payments are unavailable here. Choose the demo or a browser wallet to make payments."
+                : "Tillfront covers the network fee for passkey payments."}
             </p>
             <label className="remember-wallet">
               <input
@@ -245,7 +254,7 @@ export function WalletGate({
             <button className="primary big" disabled={!!busy} onClick={() => usePasskey("existing")}>
               Use existing passkey
             </button>
-            <button className="big" disabled={!!busy} onClick={() => usePasskey("new")}>
+            <button className="big" disabled={!!busy || services?.sponsor === false} onClick={() => usePasskey("new")}>
               Create a passkey
             </button>
             <button
@@ -268,7 +277,7 @@ export function WalletGate({
       return guest(
         <>
           <button className="primary big" disabled={restoring || !!busy} onClick={() => setShowGate(true)}>
-            {restoring ? "Opening your saved wallet…" : busy || "Connect wallet"} <Icon name="arrow" />
+            {restoring ? "Opening your saved wallet…" : busy || "Get started"} <Icon name="arrow" />
           </button>
           {showGate && (
             <Dialog
@@ -294,8 +303,8 @@ export function WalletGate({
         <div className="entry">
           <div className="login">
             <img src="/till-wallet.svg" alt="" width="164" height="134" />
-            <h1>Open your till</h1>
-            <p className="muted">Connect a wallet to accept test USDC on Stellar.</p>
+            <h1>Start selling</h1>
+            <p>Take payments in person or online with test dollars (USDC). No real money moves.</p>
             {choices}
           </div>
         </div>
@@ -356,7 +365,7 @@ export function WalletGate({
   if (needsTrust) {
     const enable = (
       <div className="stack">
-        <p>Enable USDC on this wallet with a one-time testnet transaction.</p>
+        <p>Approve a one-time setup in your wallet so it can receive test dollars (USDC).</p>
         <button className="primary" disabled={!!busy} onClick={enableUsdc}>
           Enable USDC
         </button>
@@ -375,5 +384,5 @@ export function WalletGate({
       </>
     );
   }
-  return children(wallet, account);
+  return children(wallet, account, services?.sponsor);
 }

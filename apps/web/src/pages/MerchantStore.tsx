@@ -3,6 +3,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { CopyButton, Dialog, Icon, LoadState } from "../components/Workspace";
 import { usePoll } from "../components/ui";
 import { usd } from "../lib/money";
+import { exact } from "../components/Actions";
 import type { Wallet } from "../lib/wallet";
 import { tillInfo } from "../lib/tillinfo";
 import {
@@ -48,12 +49,12 @@ export function MerchantStore({ wallet, till }: { wallet: Wallet; till: string }
       <div className="welcome center stack store-entry">
         <img src="/landing/lender-shop.webp" width="172" height="172" alt="" />
         <h1>Your online store</h1>
-        <p>Share a catalogue, take payments and manage pickup orders from your till.</p>
+        <p>Share your products, take payments and manage pickup orders in one place.</p>
         <button className="primary big" disabled={busy} onClick={login}>
           {busy ? "Verifying…" : "Manage store"}
           <Icon name="arrow" />
         </button>
-        <small>Sign once to verify ownership. No transaction is submitted and no funds move.</small>
+        <small>Confirm you own this till with your wallet. This check won’t move any money.</small>
         {error && (
           <div role="alert" className="error">
             {error}
@@ -113,7 +114,7 @@ function Manage({ till, session, logout }: { till: string; session: string; logo
     return (
       <div className="store-setup">
         <h1>Create your storefront</h1>
-        <p>Give customers a link to browse products and pay for pickup. Your shop starts as a draft.</p>
+        <p>Choose your shop link, then add products. Customers can only see your shop once you publish it.</p>
         <ShopForm save={save} initial={name} />
       </div>
     );
@@ -137,26 +138,26 @@ function Manage({ till, session, logout }: { till: string; session: string; logo
         </button>
       </div>
       <div className="store-banner">
-        <div>
-          <small>{shop.published ? "Published" : "Draft"} · Pickup</small>
+        <img src="/landing/lender-shop.webp" alt="" />
+        <div className="store-identity">
+          <small>{shop.published ? "Published" : "Draft"} · Pickup only</small>
           <h2>{shop.name}</h2>
           <small>{url}</small>
-          <div className="row">
-            {shop.published ? (
-              <>
-                <Link className="pill primary" to={url} target="_blank" rel="noopener">
-                  Open shop <Icon name="up" />
-                </Link>
-                <CopyButton value={location.origin + url} label="Copy link" />
-              </>
-            ) : (
-              <button className="primary" onClick={() => setEdit("shop")}>
-                Publish shop
-              </button>
-            )}
-          </div>
         </div>
-        <img src="/landing/lender-shop.webp" alt="" />
+        <div className="row">
+          {shop.published ? (
+            <>
+              <Link className="pill primary" to={url} target="_blank" rel="noopener">
+                Open shop <Icon name="up" />
+              </Link>
+              <CopyButton value={location.origin + url} label="Copy link" />
+            </>
+          ) : (
+            <button className="primary" onClick={() => setEdit("shop")}>
+              Publish shop
+            </button>
+          )}
+        </div>
       </div>
       <div className="tabs">
         {["Catalogue", "Orders", "Analytics"].map((t) => (
@@ -173,7 +174,7 @@ function Manage({ till, session, logout }: { till: string; session: string; logo
       {active === "Orders" ? (
         <>
           <div className="shop-tools spread">
-            <h2>Orders</h2>
+            <h2>Pickup orders</h2>
             <select aria-label="Filter orders" value={filter} onChange={(e) => filterBy(e.target.value)}>
               {["All", "Open", "Awaiting payment", "Completed", "Refunded", "Expired", "Amount mismatch"].map(
                 (f) => (
@@ -182,42 +183,75 @@ function Manage({ till, session, logout }: { till: string; session: string; logo
               )}
             </select>
           </div>
-          {!visible.length && <p>No orders in this view.</p>}
-          {visible.map((o) => (
-            <button className="store-row store-item" key={o.id} onClick={() => select(o.id)}>
-              <span className="store-icon">
-                <Icon name="receipt" />
-              </span>
-              <span>
-                <b>
-                  {orderNumber(o)} · {money(o.cents)}
-                </b>
-                <small>
-                  {new Date(o.created).toLocaleString([], {
-                    month: "short",
-                    day: "numeric",
-                    hour: "numeric",
-                    minute: "2-digit",
-                  })}
-                </small>
-              </span>
-              <span className="order-status">{status(o)}</span>
-              <Icon name="next" />
-            </button>
-          ))}
+          {!visible.length && (
+            <p className="empty">
+              {orders.length
+                ? "No orders match this filter."
+                : "When customers check out, their pickup orders will appear here."}
+            </p>
+          )}
+          {visible.length > 0 && (
+            <div className="order-columns" aria-hidden="true">
+              <span>Order</span>
+              <span>Checkout</span>
+              <span>Status</span>
+              <span>Amount</span>
+            </div>
+          )}
+          {visible.map((o) => {
+            const state = status(o);
+            const amount = o.payment
+              ? exact(BigInt(o.payment.amount) + BigInt(o.payment.tip) - BigInt(o.payment.refunded))
+              : money(o.cents);
+            return (
+              <button className="store-row store-item order-row" key={o.id} onClick={() => select(o.id)}>
+                <span className="order-ref">
+                  <b>{orderNumber(o)}</b>
+                  <small>
+                    {new Date(o.created).toLocaleString([], {
+                      month: "short",
+                      day: "numeric",
+                      hour: "numeric",
+                      minute: "2-digit",
+                    })}
+                  </small>
+                </span>
+                <span className="order-channel">{o.channel === "qr" ? "QR code" : "Online"}</span>
+                <span className="order-status" data-status={state}>
+                  {state}
+                </span>
+                <span className="order-value">
+                  <b>{amount}</b>
+                  <small>
+                    {!o.payment
+                      ? "Order total"
+                      : BigInt(o.payment.refunded) > 0n
+                        ? "Net paid"
+                        : BigInt(o.payment.tip) > 0n
+                          ? "With tip"
+                          : "Paid"}
+                  </small>
+                </span>
+                <Icon name="next" />
+              </button>
+            );
+          })}
         </>
       ) : active === "Analytics" ? (
         <Analytics orders={orders} />
       ) : (
         <>
           <div className="shop-tools spread">
-            <input
-              type="search"
-              placeholder="Search"
-              aria-label="Search products"
-              value={term}
-              onChange={(e) => search(e.target.value)}
-            />
+            <div className="shop-search">
+              <Icon name="search" />
+              <input
+                type="search"
+                placeholder="Search products"
+                aria-label="Search products"
+                value={term}
+                onChange={(e) => search(e.target.value)}
+              />
+            </div>
             <button className="primary" onClick={() => setEdit("new")}>
               <Icon name="plus" />
               Add product
@@ -227,7 +261,9 @@ function Manage({ till, session, logout }: { till: string; session: string; logo
             <p>
               {term
                 ? "No matching products."
-                : "Add your first product, then publish your shop to start taking orders."}
+                : shop.published
+                  ? "Add a product to give customers something to order."
+                  : "Start with a product, then publish your shop to take orders."}
             </p>
           )}
           {products.map((p) => (
@@ -331,7 +367,7 @@ function ShopForm({ shop, initial, save }: { shop?: Shop; initial?: string; save
   const [published, publish] = useState(shop?.published ?? false);
   return (
     <Form
-      label={shop ? "Save changes" : "Create shop"}
+      label={shop ? (published && !shop.published ? "Publish shop" : "Save changes") : "Create shop"}
       submit={() => save("/shop", { name: title, slug: link, description, pickup, published })}
     >
       <label>
@@ -349,8 +385,9 @@ function ShopForm({ shop, initial, save }: { shop?: Shop; initial?: string; save
           onChange={(e) => setSlug(e.target.value.toLowerCase())}
         />
         <small>
-          {location.origin}/s/{link}
+          {location.host}/s/{link || "your-shop"}
         </small>
+        {!shop && <small>You can’t change this link later. Use 3–40 letters, numbers or hyphens.</small>}
       </label>
       <label>
         About the shop
@@ -452,7 +489,7 @@ function ProductForm({ product: p, save }: { product?: Product; save: Save }) {
       </label>
       <div className="row">
         <label>
-          Price in USDC
+          Price (test USDC)
           <input
             type="number"
             inputMode="decimal"
@@ -523,9 +560,11 @@ function OrderDetail({
   }
   return (
     <div className="stack">
-      <b>{state} · Pickup</b>
+      <b className="order-status" data-status={state}>
+        {state}
+      </b>
       <small>
-        {o.channel === "qr" ? "Payment QR" : "Online checkout"} · {new Date(o.created).toLocaleString()} · {o.id}
+        {o.channel === "qr" ? "QR code" : "Online checkout"} · {new Date(o.created).toLocaleString()}
       </small>
       <OrderLines order={o} />
       {o.shortage && <small>Stock was short when payment arrived. Check availability before marking ready.</small>}
@@ -615,52 +654,54 @@ function Analytics({ orders }: { orders: Order[] }) {
           ))}
         </select>
       </div>
-      <div className="chart-panel">
-        <small>Net sales · Test USDC</small>
-        <strong>{usd(net)}</strong>
-        <div className="shop-bars">
-          {bars.map((n, i) => (
-            <button
-              key={i}
-              aria-pressed={selected === i}
-              aria-label={interval(i) + " · " + usd(n)}
-              onClick={() => inspect(selected === i ? null : i)}
-            >
-              <span style={{ height: Number((n * 10000n) / max) / 100 + "%" }} />
-            </button>
-          ))}
+      <div className="analytics-overview">
+        <div className="chart-panel">
+          <small>Net sales · Test USDC</small>
+          <strong>{usd(net)}</strong>
+          <div className="shop-bars">
+            {bars.map((n, i) => (
+              <button
+                key={i}
+                aria-pressed={selected === i}
+                aria-label={interval(i) + " · " + usd(n)}
+                onClick={() => inspect(selected === i ? null : i)}
+              >
+                <span style={{ height: Number((n * 10000n) / max) / 100 + "%" }} />
+              </button>
+            ))}
+          </div>
+          <div className="spread" aria-live="polite">
+            <small>{selected === null ? date(dates[0]) : interval(selected)}</small>
+            <small>{selected === null ? "Today" : usd(bars[selected])}</small>
+          </div>
         </div>
-        <div className="spread" aria-live="polite">
-          <small>{selected === null ? date(dates[0]) : interval(selected)}</small>
-          <small>{selected === null ? "Today" : usd(bars[selected])}</small>
-        </div>
+        <dl className="shop-stats">
+          <div>
+            <dt>Orders paid</dt>
+            <dd>{count}</dd>
+          </div>
+          <div>
+            <dt>Average per order</dt>
+            <dd>{count ? usd(net / BigInt(count)) : "—"}</dd>
+          </div>
+          <div>
+            <dt>Items sold</dt>
+            <dd>{units}</dd>
+          </div>
+          <div>
+            <dt>Refunds</dt>
+            <dd>{usd(refunds)}</dd>
+          </div>
+          <div>
+            <dt>Online checkout</dt>
+            <dd>{usd(net - qr)}</dd>
+          </div>
+          <div>
+            <dt>QR checkout</dt>
+            <dd>{usd(qr)}</dd>
+          </div>
+        </dl>
       </div>
-      <dl className="shop-stats">
-        <div>
-          <dt>Paid orders</dt>
-          <dd>{count}</dd>
-        </div>
-        <div>
-          <dt>Average net order</dt>
-          <dd>{count ? usd(net / BigInt(count)) : "—"}</dd>
-        </div>
-        <div>
-          <dt>Items sold</dt>
-          <dd>{units}</dd>
-        </div>
-        <div>
-          <dt>Refunds</dt>
-          <dd>{usd(refunds)}</dd>
-        </div>
-        <div>
-          <dt>Online checkout</dt>
-          <dd>{usd(net - qr)}</dd>
-        </div>
-        <div>
-          <dt>Payment QR</dt>
-          <dd>{usd(qr)}</dd>
-        </div>
-      </dl>
       <h2>Top products</h2>
       {[...top]
         .sort(([, a], [, b]) => b.cents - a.cents)
@@ -676,8 +717,8 @@ function Analytics({ orders }: { orders: Order[] }) {
         ))}
       {!count && <p>No verified storefront payments yet for these dates.</p>}
       <small>
-        Catalogue orders only. Net sales include tips and subtract refunds by original payment date. Product totals
-        are before tips and refunds.
+        Only catalogue orders count here. Net sales include tips and subtract refunds on the day of the sale.
+        Product totals exclude tips and refunds.
       </small>
     </div>
   );

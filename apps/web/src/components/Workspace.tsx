@@ -5,6 +5,7 @@ import { fromUnits } from "../lib/money";
 
 // Stroke icons sized to the same grid as the arrows on the landing page.
 const paths = {
+  search: "M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0Zm-2 5 6 6",
   bag: "M5 8h14l1.5 13h-17L5 8Zm4 1V6a3 3 0 0 1 6 0v3",
   minus: "M5 12h14",
   settings: "M3 6h4m4 0h10M3 18h10m4 0h4M9 4a2 2 0 1 0 .01 0M15 16a2 2 0 1 0 .01 0",
@@ -61,7 +62,7 @@ function Network() {
   return (
     <span className="network">
       <i className="tf-dot" />
-      Stellar testnet
+      <span>Test mode</span>
     </span>
   );
 }
@@ -95,7 +96,7 @@ export function Workspace({ children, account }: { children: ReactNode; account?
   const active =
     pathname === "/lend" ? "lend" : (sections.find(([href]) => href === "/merchant?view=" + view)?.[1] ?? "home");
   return (
-    <div className="workspace">
+    <div className="workspace" data-view={view || active}>
       <aside>
         <Brand />
         <nav aria-label="Workspace">
@@ -235,7 +236,7 @@ export function Amount({
           onChange={(e) => set(e.target.value)}
           disabled={disabled}
         />
-        <b>USDC</b>
+        <b>Test USDC</b>
       </div>
       {max !== undefined && (
         <div className="spread small">
@@ -246,7 +247,7 @@ export function Amount({
             disabled={disabled || max <= 0n}
             onClick={() => set(fromUnits(max, 2, 7).replaceAll(",", ""))}
           >
-            Use max
+            Use full amount
           </button>
         </div>
       )}

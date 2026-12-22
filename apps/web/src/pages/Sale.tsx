@@ -70,7 +70,7 @@ export function Register({ tillId }: { tillId: string }) {
       <div className="number" aria-live="polite">
         ${text || "0.00"}
       </div>
-      <small>USDC {valid && <Local units={toUnits(text)} cur={cur} prefix="≈ " />}</small>
+      <small>Test USDC {valid && <Local units={toUnits(text)} cur={cur} prefix="≈ " />}</small>
       <div className="keypad">
         {KEYS.map((k) => (
           <button key={k} aria-label={k === "⌫" ? "Delete digit" : undefined} onClick={() => press(k)}>
@@ -83,7 +83,7 @@ export function Register({ tillId }: { tillId: string }) {
         disabled={!valid}
         onClick={() => setCharge({ order: BigInt(Date.now()), amount: text })}
       >
-        Charge {valid ? usd(toUnits(text)) : "$0.00"} <Icon name="arrow" />
+        {valid ? "Request " + usd(toUnits(text)) : "Enter an amount"} <Icon name="arrow" />
       </button>
       {store?.slug && (
         <a className="link catalogue-link" href={shopUrl(store.slug)} target="_blank" rel="noopener">
@@ -147,7 +147,7 @@ function Charge({
     <div className="center stack">
       <div className="number">{usd(expected)}</div>
       <small>
-        USDC <Local units={expected} cur={cur} prefix="≈ " />
+        Test USDC <Local units={expected} cur={cur} prefix="≈ " />
       </small>
       <div className="qr">
         <QRCodeSVG title="Scan to pay" value={url} size={244} marginSize={4} />
@@ -166,7 +166,8 @@ function Charge({
       <a className="pill primary" href={url} target="_blank" rel="noreferrer">
         Open payment page <Icon name="up" />
       </a>
-      <small>Order {String(order)} · Scan the code or write this link to an NFC sticker for tap to pay.</small>
+      <small>Ask the customer to scan this code, or share the payment link.</small>
+      <details className="small"><summary>Order details</summary>Order {String(order)} · You can also save this link on an NFC sticker for tap to pay.</details>
       <button className="plain" onClick={onDone}>
         Cancel sale
       </button>
