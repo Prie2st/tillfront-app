@@ -14,6 +14,9 @@
 import { createHash } from "node:crypto";
 import { Address, Keypair, Operation, StrKey, TransactionBuilder, rpc, xdr } from "@stellar/stellar-sdk";
 
+/** Highest inclusion bid (0.01 test XLM), so busy ledgers don't drop our transactions. */
+export const MAX_FEE = "100000";
+
 export interface RelayConfig {
   server: rpc.Server;
   passphrase: string;
@@ -87,7 +90,7 @@ export async function relay(cfg: RelayConfig, body: { func?: string; auth?: stri
 
   const job = enqueue(async () => {
     const source = await cfg.server.getAccount(cfg.sponsor.publicKey());
-    const tx = new TransactionBuilder(source, { fee: "10000", networkPassphrase: cfg.passphrase })
+    const tx = new TransactionBuilder(source, { fee: MAX_FEE, networkPassphrase: cfg.passphrase })
       .addOperation(Operation.invokeHostFunction({ func, auth }))
       .setTimeout(60)
       .build();

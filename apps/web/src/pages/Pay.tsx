@@ -14,7 +14,8 @@ import { toUnits } from "../lib/money";
 import type { Wallet } from "../lib/wallet";
 import { Local } from "../components/Local";
 import { isCurrency, type Currency } from "../lib/fx";
-import { readOrder, tillInfo } from "../lib/tillinfo";
+import { readOrder } from "../lib/tillinfo";
+import { tillWithName } from "../lib/store";
 
 export function Pay({
   checkout,
@@ -27,7 +28,7 @@ export function Pay({
   const amountText = checkout ? (checkout.cents / 100).toFixed(2) : (q.get("amount") ?? "");
   const cur = isCurrency(q.get("cur")) ? (q.get("cur") as Currency) : null;
   const valid = StrKey.isValidContract(tillId);
-  const { data: info } = usePoll(async () => (valid ? tillInfo(tillId) : null), 60000, [tillId]);
+  const { data: info } = usePoll(async () => (valid ? tillWithName(tillId) : null), 60000, [tillId]);
 
   let amount: bigint | null = null;
   try {

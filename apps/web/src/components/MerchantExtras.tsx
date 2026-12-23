@@ -1,7 +1,7 @@
 import { ErrorPopup } from "./ErrorPopup";
 import { CopyButton, Dialog, Icon, LoadState } from "./Workspace";
 import { Line, MoneyDialog, exact } from "./Actions";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import { TxLink, useAction, usePoll } from "./ui";
@@ -164,6 +164,8 @@ export function ActivityCard({
   );
   const cur = savedCurrency(tillId);
   const [show, setShow] = useState(8);
+  // A store order links straight to its payment.
+  const focus = useSearchParams()[0].get("order");
   if (!data) return <LoadState label="activity" error={error} retry={refresh} />;
 
   const refundedBy = new Map<string, bigint>();
@@ -171,6 +173,8 @@ export function ActivityCard({
     if (e.kind === "refunded")
       refundedBy.set(e.order.toString(), (refundedBy.get(e.order.toString()) ?? 0n) + e.amount);
   const shown = [...data.events].reverse().filter((e) => e.kind !== "invested" && e.kind !== "divested");
+  const isFocus = (e: TillEvent) => e.kind === "paid" && String(e.order) === focus;
+  const limit = compact ? 4 : Math.max(show, shown.findIndex(isFocus) + 1);
   const tips = data.events.reduce((a, e) => a + (e.kind === "paid" ? e.tip : 0n), 0n);
 
   return (
@@ -206,10 +210,11 @@ export function ActivityCard({
         </div>
       ) : (
         <ul className="activity">
-          {shown.slice(0, compact ? 4 : show).map((e, i) => (
+          {shown.slice(0, limit).map((e, i) => (
             <Row
               key={e.tx + e.kind + ("order" in e ? e.order : i)}
               e={e}
+              open={!compact && isFocus(e)}
               cur={cur}
               wallet={wallet}
               tillId={tillId}
@@ -223,7 +228,7 @@ export function ActivityCard({
           ))}
         </ul>
       )}
-      {!compact && shown.length > show && <button onClick={() => setShow((n) => n + 20)}>Show more</button>}
+      {!compact && shown.length > limit && <button onClick={() => setShow(limit + 20)}>Show more</button>}
       {error ? (
         <>
           <ErrorPopup reason="We couldn’t refresh your activity." />
@@ -243,6 +248,7 @@ export function ActivityCard({
 }
 function Row({
   e,
+  open,
   cur,
   tillId,
   wallet,
@@ -251,6 +257,7 @@ function Row({
   onChange,
 }: {
   e: Dated<TillEvent>;
+  open: boolean;
   cur: Currency | null;
   tillId: string;
   wallet: Wallet;
@@ -258,7 +265,7 @@ function Row({
   refunded: bigint;
   onChange: () => void;
 }) {
-  const [view, set] = useState<"details" | "refund" | null>(null);
+  const [view, set] = useState<"details" | "refund" | null>(open ? "details" : null);
   const inbound = e.kind === "paid" || e.kind === "received";
   const total = e.kind === "paid" ? e.amount + e.tip : e.amount;
   const title = {

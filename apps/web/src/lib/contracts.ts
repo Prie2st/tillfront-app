@@ -6,12 +6,19 @@ import type { contract } from "@stellar/stellar-sdk";
 import { DEPLOYMENT, NETWORK_PASSPHRASE, RPC_URL } from "./config";
 import type { Wallet } from "./wallet";
 
+// The most we'd pay to get into a busy ledger (0.01 test XLM). The network only
+// charges the going rate, and can drop transactions that bid the minimum.
+const MAX_FEE = "100000";
+
 // A smart-account (passkey) wallet can't be a transaction source; its calls are
 // built with any funded account as source and resubmitted by the relayer.
 const base = (w?: Wallet) => ({
   networkPassphrase: NETWORK_PASSPHRASE,
   rpcUrl: RPC_URL,
-  ...(w && w.kind !== "passkey" ? { publicKey: w.address, signTransaction: w.signTransaction } : {}),
+  ...(w && w.kind !== "passkey" ? { publicKey: w.address, signTransaction: w.signTransaction, fee: MAX_FEE } : {}),
+  // Demo wallets sign at once, so a dropped transaction can expire quickly and be
+  // retried. Browser wallets keep the default, since people need time to approve.
+  ...(w?.kind === "demo" ? { timeoutInSeconds: 60 } : {}),
   ...(w && w.kind === "passkey" ? { publicKey: DEPLOYMENT.admin } : {}),
 });
 

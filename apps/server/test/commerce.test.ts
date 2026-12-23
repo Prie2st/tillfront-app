@@ -188,3 +188,23 @@ test("ledger payment and refund reconciliation are idempotent across tracking an
   assert.equal(result.orders[0].payment.refunded, "2000000");
   assert.equal(result.orders[0].fulfillment, "completed");
 });
+
+test("retrying a checkout returns the order it already reserved", async (t) => {
+  const f = await fixture(t);
+  const [p] = (await f.create()).products;
+  const body = { key: randomUUID(), items: [{ id: p.id, cents: p.cents, quantity: 1 }] };
+  const tries = await Promise.all([1, 2, 3].map(() => f.send(f.checkout, body, 201)));
+  assert.deepEqual(tries, Array(3).fill({ key: body.key }));
+  assert.equal((await f.send("/manage")).orders.length, 1);
+  await f.send(f.checkout, { ...body, key: randomUUID() }, 409);
+  await f.send(f.checkout, { ...body, key: "../orders" }, 400);
+});
+
+test("a published shop names its till, and its link ignores letter case", async (t) => {
+  const f = await fixture(t);
+  await f.create();
+  assert.deepEqual(await f.send("/register/" + f.till), { slug: shop.slug, name: shop.name });
+  assert.equal((await f.send("/shops/" + shop.slug.toUpperCase())).name, shop.name);
+  await f.send("/manage/shop", { ...shop, published: false });
+  assert.deepEqual(await f.send("/register/" + f.till), { slug: null, name: null });
+});
