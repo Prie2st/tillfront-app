@@ -339,6 +339,49 @@ main.app {
     width: 22px;
     height: 22px;
   }
+  & .badge {
+    display: inline-grid;
+    place-items: center;
+    min-width: 22px;
+    height: 22px;
+    padding: 0 6px;
+    border-radius: 99px;
+    background: var(--brand);
+    color: white;
+    font-size: 13px;
+    font-weight: 650;
+    letter-spacing: 0;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+  }
+  & aside nav .badge {
+    margin-left: auto;
+  }
+  & .action-status {
+    display: grid;
+    justify-items: center;
+    gap: 6px;
+    text-align: center;
+    font-size: 15px;
+    color: var(--ink);
+    animation: tfReveal 0.25s var(--ease);
+  }
+  & .action-status > span {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+  & .action-status svg {
+    width: 17px;
+    height: 17px;
+    color: var(--brand);
+  }
+  & .action-status .spinner {
+    margin: 0;
+  }
+  & .narrow-only {
+    display: none;
+  }
   & .sidebar-end {
     margin-top: auto;
     display: grid;
@@ -917,6 +960,43 @@ body:has(.app dialog[open]) {
       padding: 8px 0;
       flex: 1;
       border-radius: 14px;
+    }
+    & aside nav a.wide-only {
+      display: none;
+    }
+    & aside nav a {
+      position: relative;
+    }
+    & aside nav .badge {
+      position: absolute;
+      top: 2px;
+      left: calc(50% + 6px);
+      margin: 0;
+      min-width: 18px;
+      height: 18px;
+      padding: 0 5px;
+      font-size: 11px;
+      box-shadow: 0 0 0 2px white;
+    }
+    & .account-links {
+      display: grid;
+      margin: -8px 0 18px;
+    }
+    & .account-links a {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      min-height: 52px;
+      text-decoration: none;
+      font-weight: 600;
+    }
+    & .account-links a + a {
+      border-top: 1px solid var(--line);
+    }
+    & .account-links svg:last-child {
+      width: 16px;
+      margin-left: auto;
+      color: var(--muted);
     }
     & aside nav a[aria-current] {
       background: none;

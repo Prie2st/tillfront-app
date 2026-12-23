@@ -158,19 +158,21 @@ function Browse({ shop, stale, refresh }: { shop: Shop; stale: boolean; refresh:
   return (
     <div className="public-shop">
       <header className="spread">
-        <Link to="/" className="tf-brand">
-          <img src="/mark.svg" alt="" />
-          Tillfront
-        </Link>
+        <div className="shop-name">
+          <span className="avatar">
+            <Icon name="shop" />
+          </span>
+          <b>{shop.name}</b>
+        </div>
         <div className="row">
           {last && (
             <Link className="link" to={last}>
               Last order
             </Link>
           )}
-          <button className="primary" onClick={() => show("cart")}>
+          <button onClick={() => show("cart")}>
             <Icon name="bag" />
-            Cart · {count}
+            Cart{count > 0 && " · " + count}
           </button>
         </div>
       </header>
@@ -270,6 +272,12 @@ function Browse({ shop, stale, refresh }: { shop: Shop; stale: boolean; refresh:
           )}
         </p>
       )}
+      <footer className="shop-footer">
+        <Link to="/">
+          <img src="/mark.svg" alt="" width="20" height="20" />
+          Powered by Tillfront
+        </Link>
+      </footer>
       {count > 0 && (
         <button className="primary cart-float" onClick={() => show("cart")}>
           View cart · {count}

@@ -13,6 +13,7 @@ import {
 import { Buffer } from "buffer";
 import { DEPLOYMENT } from "./config";
 import { server } from "./chain";
+import { signal } from "./signal";
 import { tillInfo, type TillInfo } from "./tillinfo";
 import type { Wallet } from "./wallet";
 import type { Order, Product, Shop } from "../../../server/src/commerce/model";
@@ -34,6 +35,11 @@ export function status(order: Order) {
   if (order.fulfillment === "ready") return "Ready for pickup";
   return order.shortage ? "Check stock" : "Paid";
 }
+/** Paid orders the merchant still has to prepare. */
+export const waitingOrders = (orders: Order[]) => orders.filter((o) => ["Paid", "Check stock"].includes(status(o))).length;
+export const waitingCount = signal(0);
+/** Register sales use a timestamp as their id. Storefront ids start above any of those. */
+export const isStoreOrder = (id: bigint) => id >= 1_000_000_000_000_000n;
 export class StoreError extends Error {
   constructor(
     message: string,
@@ -96,14 +102,30 @@ export function restoreCart(till: string, order: Order) {
   return cart;
 }
 
-// In-memory only. A restored or disconnected wallet must authorize again.
+// Kept for this browser tab, so a reload doesn't ask for another approval.
+// It still needs the same wallet to be open. Disconnecting ends it.
 const sessions = new WeakMap<Wallet, string>();
+const sessionKey = (w: Wallet) => "tillfront.store." + w.address;
+function savedSession(w: Wallet) {
+  try {
+    const session = sessionStorage.getItem(sessionKey(w));
+    return session && Number(session.slice(0, 13)) > Date.now() ? session : undefined;
+  } catch {
+    return undefined;
+  }
+}
 export function endSession(w: Wallet) {
-  const session = sessions.get(w);
+  const session = sessionFor(w);
   sessions.delete(w);
+  waitingCount.set(0);
+  try {
+    sessionStorage.removeItem(sessionKey(w));
+  } catch {
+    /* Nothing was saved. */
+  }
   if (session) void request("/session", "DELETE", undefined, session).catch(() => {});
 }
-export const sessionFor = (wallet: Wallet) => sessions.get(wallet);
+export const sessionFor = (wallet: Wallet) => sessions.get(wallet) ?? savedSession(wallet);
 export async function authorize(wallet: Wallet, till: string) {
   const address = wallet.address;
   const { challenge } = await request<{ challenge: string }>("/challenge", "POST", { address, till });
@@ -144,6 +166,11 @@ export async function authorize(wallet: Wallet, till: string) {
   }
   const { session } = await request<{ session: string }>("/session", "POST", { challenge, signature });
   sessions.set(wallet, session);
+  try {
+    sessionStorage.setItem(sessionKey(wallet), session);
+  } catch {
+    /* The session still works until the page reloads. */
+  }
   return session;
 }
 

@@ -346,10 +346,45 @@
     margin-inline: auto;
     padding: 30px 0 140px;
   }
-  & .public-shop header .tf-brand {
-    font-size: 26px;
-    color: var(--ink);
+  & .shop-name {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+    font-size: 18px;
+    letter-spacing: -0.03em;
+  }
+  & .shop-name .avatar {
+    background: #e9e4ff;
+    color: #594b98;
+  }
+  & .shop-name b {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  & .public-shop header {
+    flex-wrap: nowrap;
+  }
+  & .public-shop header .row {
+    flex: none;
+    flex-wrap: nowrap;
+  }
+  & .shop-footer {
+    margin-top: 72px;
+    text-align: center;
+    font-size: 14px;
+  }
+  & .shop-footer a {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    color: var(--muted);
     text-decoration: none;
+  }
+  & .tabs .badge {
+    margin-left: 2px;
   }
   & .shop-hero {
     position: relative;
@@ -704,7 +739,7 @@
     gap: 24px 16px;
   }
   .app .workspace aside nav a {
-    font-size: 12px;
+    font-size: 13px;
     letter-spacing: -0.015em;
     min-width: 0;
   }
@@ -771,8 +806,13 @@
     width: calc(100% - 36px);
     padding-top: 18px;
   }
-  .app .public-shop header .tf-brand {
-    font-size: 21px;
+  .app .shop-name {
+    font-size: 16px;
+    gap: 9px;
+  }
+  .app .shop-name .avatar {
+    width: 38px;
+    height: 38px;
   }
   .app .public-shop header .row {
     gap: 10px;
@@ -912,11 +952,8 @@
   }
 }
 @media (max-width: 380px) {
-  .app .workspace aside nav a {
-    font-size: 11px;
-  }
-  .app .public-shop header .tf-brand {
-    font-size: 18px;
+  .app .shop-name .avatar {
+    display: none;
   }
   .app .public-shop header .row {
     gap: 8px;

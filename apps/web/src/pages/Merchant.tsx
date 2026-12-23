@@ -4,10 +4,11 @@ import { Register } from "./Sale";
 import { MerchantStore } from "./MerchantStore";
 import { Workspace, Icon, Dialog, LoadState } from "../components/Workspace";
 import { Line, MoneyDialog, exact } from "../components/Actions";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { endSession, request, sessionFor, StoreError, waitingOrders, waitingCount, type Order } from "../lib/store";
 
 import { WalletGate } from "../components/WalletGate";
-import { Progress, useAction, usePoll } from "../components/ui";
+import { ActionStatus, Progress, useAction, usePoll } from "../components/ui";
 import { capital, factory, send, till } from "../lib/contracts";
 import { tokenBalance } from "../lib/chain";
 import { DEPLOYMENT, EXPLORER_CONTRACT } from "../lib/config";
@@ -36,6 +37,24 @@ function MerchantHome({ wallet }: { wallet: Wallet }) {
     [wallet.address],
   );
   const open = useAction();
+  const view = query.get("view");
+  const hasTill = !!data?.id;
+  // The store screen keeps this count itself.
+  useEffect(() => {
+    if (!hasTill || view === "store") return;
+    async function count() {
+      const session = sessionFor(wallet);
+      if (!session) return;
+      try {
+        waitingCount.set(waitingOrders((await request<{ orders: Order[] }>("/manage", "GET", undefined, session)).orders));
+      } catch (e) {
+        if (e instanceof StoreError && e.status === 401) endSession(wallet);
+      }
+    }
+    void count();
+    const timer = setInterval(count, 30_000);
+    return () => clearInterval(timer);
+  }, [wallet, hasTill, view]);
   if (!data) return <LoadState label="your till" error={error} retry={refresh} />;
   if (!data.id)
     return (
@@ -58,10 +77,11 @@ function MerchantHome({ wallet }: { wallet: Wallet }) {
         >
           {open.busy ? "Opening…" : "Open my till"} <Icon name="arrow" />
         </button>
+        {open.busy && <ActionStatus sending="Setting up your till…" />}
         {open.errorPopup}
       </div>
     );
-  if (query.get("view") === "store") return <MerchantStore key={data.id} wallet={wallet} till={data.id} />;
+  if (view === "store") return <MerchantStore key={data.id} wallet={wallet} till={data.id} />;
   return <Dashboard wallet={wallet} tillId={data.id} />;
 }
 interface Snapshot {
