@@ -274,7 +274,6 @@ export CARGO_TARGET_DIR=C:/rust-target
 - **Period boundaries.** A till buckets sales by period. If a period ends between a transaction's simulation and its execution, the transaction fails once; the app re-simulates and retries.
 - **Bypass risk.** Repayment is enforced on all money that reaches the till. A merchant could still ask customers to pay a different address. Like card-processor merchant cash advances (Stripe Capital, Shopify Capital), the protection is economic: limits grow with history, and bypassing loses access to future credit. The admin can write off and block a till.
 - **Underwriting is deliberately simple** (a share of recent sales). It is a starting point, not a credit model.
-- **Built with AI assistance.** The code was written with an AI coding assistant (Claude), directed and reviewed by the author.
 
 ## License
 
