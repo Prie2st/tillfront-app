@@ -108,7 +108,7 @@ if (!(await exists(kp.publicKey()))) {
 }
 
 /** Signs and submits one operation; contract calls are simulated first (`soroban`). */
-async function submit(op, soroban = false) {
+async function submit(op, soroban = false, retries = 2) {
   const source = await server.getAccount(kp.publicKey());
   const tx = new TransactionBuilder(source, { fee: "100000", networkPassphrase: PASSPHRASE }).addOperation(op).setTimeout(60).build();
   const prepared = soroban ? await server.prepareTransaction(tx) : tx;
@@ -116,6 +116,9 @@ async function submit(op, soroban = false) {
   const sent = await server.sendTransaction(prepared);
   if (sent.status === "ERROR") throw new Error("Transaction rejected");
   const res = await server.pollTransaction(sent.hash, { attempts: 30 });
+  // The pool's state can move between simulation and execution. A failed
+  // transaction changed nothing, so simulate again. Never resend an unconfirmed one.
+  if (res.status === "FAILED" && soroban && retries > 0) return submit(op, soroban, retries - 1);
   if (res.status !== "SUCCESS") throw new Error(`Transaction ${res.status}`);
   return sent.hash;
 }
