@@ -2,6 +2,7 @@ import { ErrorPopup } from "./ErrorPopup";
 import { useEffect, useLayoutEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { fromUnits } from "../lib/money";
+import { waitingCount } from "../lib/store";
 
 // Stroke icons sized to the same grid as the arrows on the landing page.
 const paths = {
@@ -93,6 +94,7 @@ const sections = [
 export function Workspace({ children, account }: { children: ReactNode; account?: ReactNode }) {
   const { pathname, search } = useLocation();
   const view = new URLSearchParams(search).get("view");
+  const waiting = waitingCount.use();
   const active =
     pathname === "/lend" ? "lend" : (sections.find(([href]) => href === "/merchant?view=" + view)?.[1] ?? "home");
   return (
@@ -101,9 +103,20 @@ export function Workspace({ children, account }: { children: ReactNode; account?
         <Brand />
         <nav aria-label="Workspace">
           {sections.map(([url, icon, label]) => (
-            <Link key={icon} to={url} aria-current={active === icon ? "page" : undefined}>
+            <Link
+              key={icon}
+              to={url}
+              // Phones reach these two from the account button.
+              className={icon === "settings" || icon === "lend" ? "wide-only" : undefined}
+              aria-current={active === icon ? "page" : undefined}
+            >
               <Icon name={icon} />
               {label}
+              {icon === "bag" && waiting > 0 && (
+                <span className="badge" role="img" aria-label={waiting + " to prepare"}>
+                  {waiting}
+                </span>
+              )}
             </Link>
           ))}
         </nav>

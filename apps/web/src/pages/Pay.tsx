@@ -5,7 +5,7 @@ import { useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { StrKey } from "@stellar/stellar-sdk";
 import { WalletGate } from "../components/WalletGate";
-import { TxLink, useAction, usePoll } from "../components/ui";
+import { ActionStatus, TxLink, useAction, usePoll } from "../components/ui";
 import { CrossChainDeposit } from "../components/CrossChain";
 import { send, till, usdcSwap } from "../lib/contracts";
 import { DEPLOYMENT } from "../lib/config";
@@ -249,11 +249,13 @@ function PayWith({
       </div>
       {short && (
         <>
-          <small role="status">You need {exact(total - data.bal)} more in your wallet to pay.</small>
-          {wallet.kind !== "extension" && <Faucet address={wallet.address} refresh={refresh} />}
+          <p role="status" className="center">
+            You need {exact(total - data.bal)} more in your wallet to pay.
+          </p>
+          {wallet.kind !== "extension" && <Faucet primary address={wallet.address} refresh={refresh} />}
           {DEPLOYMENT.cctp && (
-            <button disabled={invalid} onClick={() => setShowXChain(true)}>
-              Use another network <Icon name="next" />
+            <button className="link" disabled={invalid} onClick={() => setShowXChain(true)}>
+              Bring USDC from another network
             </button>
           )}
         </>
@@ -268,17 +270,25 @@ function PayWith({
           />
         </Dialog>
       )}
-      <button
-        className="primary big"
-        disabled={pay.busy || short || invalid || !!error}
-        onClick={() => pay.run(doPay, fromBridged ? "swap" : "till")}
-      >
-        {pay.busy ? "Confirming…" : "Pay " + exact(total)}
-      </button>
-      <small className="center">
-        {fromBridged ? "Paying with USDC from another network. " : ""}
-        {wallet.kind === "passkey" ? "Tillfront covers the network fee." : "Test payment only · No card fees"}
-      </small>
+      {!short && (
+        <button
+          className="primary big"
+          disabled={pay.busy || invalid || !!error}
+          onClick={() => pay.run(doPay, fromBridged ? "swap" : "till")}
+        >
+          {pay.busy ? "Paying " + exact(total) + "…" : "Pay " + exact(total)}
+        </button>
+      )}
+      {pay.busy ? (
+        <ActionStatus sending="Sending your payment…" />
+      ) : (
+        !short && (
+          <small className="center">
+            {fromBridged ? "Paying with USDC from another network. " : ""}
+            {wallet.kind === "passkey" ? "Tillfront covers the network fee." : "Test payment only · No card fees"}
+          </small>
+        )
+      )}
       {pay.errorPopup}
       {error && (
         <>

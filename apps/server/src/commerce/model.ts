@@ -34,6 +34,8 @@ export type Order = {
   payment: Payment | null;
   fulfillment: "new" | "ready" | "completed";
   shortage: boolean;
+  /** The merchant returned a refunded order's items to stock. */
+  restocked?: boolean;
 };
 export class Problem extends Error {
   constructor(

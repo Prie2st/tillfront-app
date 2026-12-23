@@ -1,7 +1,8 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { CopyButton, Dialog, Icon, LoadState } from "../components/Workspace";
-import { usePoll } from "../components/ui";
+import { ActionStatus, usePoll } from "../components/ui";
+import { stage, tookCancel } from "../lib/approval";
 import { usd } from "../lib/money";
 import { exact } from "../components/Actions";
 import { salesSummary } from "../lib/sales";
@@ -19,6 +20,8 @@ import {
   shopUrl,
   status,
   StoreError,
+  waitingCount,
+  waitingOrders,
   type Order,
   type Product,
   type Shop,
@@ -40,8 +43,9 @@ export function MerchantStore({ wallet, till }: { wallet: Wallet; till: string }
     try {
       signIn(await authorize(wallet, till));
     } catch (e) {
-      warn(onFailure(e));
+      if (!tookCancel()) warn(onFailure(e));
     } finally {
+      stage.set(null);
       lock(false);
     }
   }
@@ -55,7 +59,11 @@ export function MerchantStore({ wallet, till }: { wallet: Wallet; till: string }
           {busy ? "Verifying…" : "Manage store"}
           <Icon name="arrow" />
         </button>
-        <small>Confirm you own this till with your wallet. This check won’t move any money.</small>
+        {busy ? (
+          <ActionStatus sending="Checking your till…" />
+        ) : (
+          <small>Confirm you own this till with your wallet. This check won’t move any money.</small>
+        )}
         {error && (
           <div role="alert" className="error">
             {error}
@@ -79,9 +87,11 @@ function Manage({ till, session, logout }: { till: string; session: string; logo
   const [params, setParams] = useSearchParams();
   const active = params.get("tab") || "Catalogue";
   const [edit, setEdit] = useState<"shop" | "new" | Product | null>(null);
-  const [selected, select] = useState("");
+  // Activity links back to an order after its refund.
+  const linked = params.get("order") ?? "";
+  const [selected, select] = useState(linked);
   const [term, search] = useState("");
-  const [filter, filterBy] = useState("All");
+  const [filter, filterBy] = useState("Open");
   const [name, suggest] = useState("");
   const auth = async <T,>(path: string, method = "GET", body?: unknown) => {
     try {
@@ -94,6 +104,7 @@ function Manage({ till, session, logout }: { till: string; session: string; logo
   const { data, error, refresh } = usePoll(
     async () => {
       const result = await auth<Dashboard>("");
+      waitingCount.set(waitingOrders(result.orders));
       if (!result.shop)
         void tillInfo(till)
           .then((info) => suggest(info.name ?? ""))
@@ -120,6 +131,7 @@ function Manage({ till, session, logout }: { till: string; session: string; logo
       </div>
     );
   const url = shopUrl(shop.slug);
+  const waiting = waitingOrders(orders);
   const selectedOrder = orders.find((o) => o.id === selected);
   const products = shop.products.filter((p) =>
     (p.name + " " + p.category).toLowerCase().includes(term.toLowerCase()),
@@ -164,6 +176,11 @@ function Manage({ till, session, logout }: { till: string; session: string; logo
         {["Catalogue", "Orders", "Analytics"].map((t) => (
           <button key={t} aria-pressed={active === t} onClick={() => setParams({ view: "store", tab: t })}>
             {t}
+            {t === "Orders" && waiting > 0 && (
+              <span className="badge" role="img" aria-label={waiting + " to prepare"}>
+                {waiting}
+              </span>
+            )}
           </button>
         ))}
       </div>
@@ -177,7 +194,7 @@ function Manage({ till, session, logout }: { till: string; session: string; logo
           <div className="shop-tools spread">
             <h2>Pickup orders</h2>
             <select aria-label="Filter orders" value={filter} onChange={(e) => filterBy(e.target.value)}>
-              {["All", "Open", "Awaiting payment", "Completed", "Refunded", "Expired", "Amount mismatch"].map(
+              {["Open", "All", "Awaiting payment", "Completed", "Refunded", "Expired", "Amount mismatch"].map(
                 (f) => (
                   <option key={f}>{f}</option>
                 ),
@@ -187,7 +204,9 @@ function Manage({ till, session, logout }: { till: string; session: string; logo
           {!visible.length && (
             <p className="empty">
               {orders.length
-                ? "No orders match this filter."
+                ? filter === "Open"
+                  ? "Nothing to prepare right now. Choose All to see past orders."
+                  : "No orders match this filter."
                 : "When customers check out, their pickup orders will appear here."}
             </p>
           )}
@@ -305,7 +324,16 @@ function Manage({ till, session, logout }: { till: string; session: string; logo
       )}
       {selectedOrder && (
         <Dialog title={"Order " + orderNumber(selectedOrder)} close={() => select("")}>
-          <OrderDetail order={selectedOrder} till={till} save={save} refresh={refresh} />
+          <OrderDetail
+            order={selectedOrder}
+            tracked={selectedOrder.lines.some(
+              (l) => (shop.products.find((p) => p.id === l.id)?.stock ?? null) !== null,
+            )}
+            linked={selectedOrder.id === linked}
+            till={till}
+            save={save}
+            refresh={refresh}
+          />
         </Dialog>
       )}
     </section>
@@ -535,11 +563,16 @@ function ProductForm({ product: p, save }: { product?: Product; save: Save }) {
 
 function OrderDetail({
   order: o,
+  tracked,
+  linked,
   till,
   save,
   refresh,
 }: {
   order: Order;
+  /** Something in it has a stock count. */
+  tracked: boolean;
+  linked: boolean;
   till: string;
   save: Save;
   refresh: () => Promise<void>;
@@ -559,6 +592,11 @@ function OrderDetail({
       lock(false);
     }
   }
+  // Arriving from a refund, the saved order may not include it yet.
+  useEffect(() => {
+    if (linked && status(o) !== "Refunded") void check();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   return (
     <div className="stack">
       <b className="order-status" data-status={state}>
@@ -580,6 +618,12 @@ function OrderDetail({
         </Link>
       )}
       {issue && <small className="error">{issue}</small>}
+      {state === "Refunded" && o.restocked && <small>These items are back in stock.</small>}
+      {state === "Refunded" && !o.restocked && tracked && !o.shortage && (
+        <Form label="Put items back in stock" submit={() => save("/order/" + o.key + "/restock", {})}>
+          <small>Do this if you kept the items and can sell them again.</small>
+        </Form>
+      )}
       <button disabled={busy} onClick={check}>
         {busy ? "Checking…" : "Check payment"}
       </button>

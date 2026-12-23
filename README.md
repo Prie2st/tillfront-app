@@ -185,10 +185,10 @@ Then open `/merchant` (pick **Try with a demo wallet** or a passkey), open a til
 
 ### Try a storefront
 
-1. Open a till and go to **Store**. Sign the wallet challenge to manage the catalogue. The API verifies till ownership and grants an eight-hour session. Signing in does not transfer funds.
+1. Open a till and go to **Store**. Sign the wallet challenge to manage the catalogue. The API verifies till ownership and grants an eight-hour session, kept for that browser tab. Signing in does not transfer funds.
 2. Choose a permanent shop link, add pickup instructions and publish. Add products with a price in test USDC, optional photo, category and stock count. Hide products to take them off the menu.
 3. Open `/s/<shop-link>` in a second browser. Add products to the cart and check out directly or scan the payment QR on another device. Keep the order link private. Anyone with it can see the items and pickup status.
-4. Pay on Stellar testnet. In **Store → Orders**, mark a paid order ready and then completed at pickup. Choose **Refund order** to open its payment and refund some or all of it. Adjust stock manually for returned items.
+4. Pay on Stellar testnet. In **Store → Orders**, mark a paid order ready and then completed at pickup. Choose **Refund order** to open its payment and refund some or all of it. After a full refund you can put the items back in stock. Adjust stock manually for partial refunds.
 5. **Analytics** covers catalogue orders from direct checkout and payment QR. Net sales include tips and deduct refunds on the original payment date. A fully refunded order doesn’t count as an order or as items sold. Keypad-only sales remain in **Activity**.
 
 The API stores catalogues, photos, reservations and pickup records off-chain. Local development defaults to SQLite in `apps/server/data/commerce-testnet.db`. On Vercel, set a server-only `DATABASE_URL` or `POSTGRES_URL` for PostgreSQL with permission to create the `tillfront_commerce` table. Use a separate database for previews. Without shared storage the hosted store API returns an error. Keep the event indexer running to pick up payments and refunds when the customer closes checkout.

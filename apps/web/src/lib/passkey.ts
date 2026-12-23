@@ -8,6 +8,7 @@
 // Loaded lazily so pages that don't use passkeys don't pay for the bundle.
 import type { contract } from "@stellar/stellar-sdk";
 import { HORIZON_URL, NETWORK_PASSPHRASE, RPC_URL } from "./config";
+import { approving } from "./approval";
 import type { Role, Wallet } from "./wallet";
 
 // stellar-accounts v0.8.0 account build and the testnet WebAuthn verifier, as
@@ -21,8 +22,18 @@ type Kit = import("smart-account-kit").SmartAccountKit;
 
 export class PasskeyLoadError extends Error {}
 
-function kitConfig(storage: import("smart-account-kit").StorageAdapter) {
+type WebAuthn = typeof import("@simplewebauthn/browser");
+
+function kitConfig(storage: import("smart-account-kit").StorageAdapter, webauthn: WebAuthn) {
+  const { startAuthentication, startRegistration, WebAuthnAbortService } = webauthn;
+  const abort = () => WebAuthnAbortService.cancelCeremony();
   return {
+    // The kit's own browser calls, wrapped only to report when a prompt is open.
+    webAuthn: {
+      startRegistration: (o: Parameters<typeof startRegistration>[0]) => approving(() => startRegistration(o), abort),
+      startAuthentication: (o: Parameters<typeof startAuthentication>[0]) =>
+        approving(() => startAuthentication(o), abort),
+    },
     rpcUrl: RPC_URL,
     networkPassphrase: NETWORK_PASSPHRASE,
     accountWasmHash: ACCOUNT_WASM_HASH,
@@ -36,11 +47,12 @@ function kitConfig(storage: import("smart-account-kit").StorageAdapter) {
 
 async function loadKit() {
   try {
-    const [{ SmartAccountKit }, { PasskeyStorage }] = await Promise.all([
+    const [{ SmartAccountKit }, { PasskeyStorage }, webauthn] = await Promise.all([
       import("smart-account-kit"),
       import("./passkeySession"),
+      import("@simplewebauthn/browser"),
     ]);
-    return { SmartAccountKit, PasskeyStorage };
+    return { SmartAccountKit, PasskeyStorage, webauthn };
   } catch (cause) {
     throw new PasskeyLoadError("Couldn’t load passkey sign-in.", { cause });
   }
@@ -66,11 +78,11 @@ function toWallet(k: Kit, contractId: string, storage: import("./passkeySession"
 
 /** Only resume an unexpired session for this role. Never open a passkey picker here. */
 export async function restorePasskeyWallet(role: Role, address: string): Promise<Wallet | null> {
-  const { SmartAccountKit, PasskeyStorage } = await loadKit();
+  const { SmartAccountKit, PasskeyStorage, webauthn } = await loadKit();
   const storage = new PasskeyStorage(role);
   try {
     if (!(await storage.canRestore(address))) return null;
-    const k = new SmartAccountKit(kitConfig(storage));
+    const k = new SmartAccountKit(kitConfig(storage, webauthn));
     const result = await k.connectWallet({ prompt: false });
     return result?.contractId === address ? toWallet(k, address, storage) : null;
   } finally {
@@ -79,11 +91,12 @@ export async function restorePasskeyWallet(role: Role, address: string): Promise
 }
 
 /** Creates a new passkey and deploys its wallet (fee paid by the relayer). */
-export async function createPasskeyWallet(role: Role, remember: boolean): Promise<Wallet> {
-  const { SmartAccountKit, PasskeyStorage } = await loadKit();
+export async function createPasskeyWallet(role: Role, remember: boolean, onSaved?: () => void): Promise<Wallet> {
+  const { SmartAccountKit, PasskeyStorage, webauthn } = await loadKit();
   const storage = new PasskeyStorage(role, remember);
   try {
-    const k = new SmartAccountKit(kitConfig(storage));
+    const k = new SmartAccountKit(kitConfig(storage, webauthn));
+    if (onSaved) k.events.once("credentialCreated", onSaved);
     const r = await k.createWallet("Tillfront", `Tillfront ${role}`, { autoSubmit: true });
     if (!r.submitResult?.success) {
       throw new Error(r.submitResult?.error?.message ?? "Could not create the wallet");
@@ -96,7 +109,7 @@ export async function createPasskeyWallet(role: Role, remember: boolean): Promis
 
 /** Keep discovery inside the SDK call that holds the fresh WebAuthn proof. */
 export async function connectExistingPasskey(role: Role, remember: boolean, onVerifying?: () => void): Promise<Wallet> {
-  const [{ SmartAccountKit }, { SignInStorage, findWalletReceipt }] = await Promise.all([
+  const [{ SmartAccountKit, webauthn }, { SignInStorage, findWalletReceipt }] = await Promise.all([
     loadKit(),
     import("./walletReceipt"),
   ]).catch((cause) => {
@@ -109,7 +122,7 @@ export async function connectExistingPasskey(role: Role, remember: boolean, onVe
     role,
     remember,
   );
-  const k: Kit = new SmartAccountKit(kitConfig(storage));
+  const k: Kit = new SmartAccountKit(kitConfig(storage, webauthn));
   try {
     const result = await k.connectWallet({ fresh: true });
     if (!result) throw new Error("No passkey wallet found");

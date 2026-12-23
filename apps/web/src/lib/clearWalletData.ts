@@ -21,4 +21,5 @@ export async function clearWalletData() {
     await storage.close();
   }
   for (const key of keys) localStorage.removeItem(key);
+  for (const key of Object.keys(sessionStorage)) if (key.startsWith("tillfront.store.")) sessionStorage.removeItem(key);
 }

@@ -200,6 +200,25 @@ test("retrying a checkout returns the order it already reserved", async (t) => {
   await f.send(f.checkout, { ...body, key: "../orders" }, 400);
 });
 
+test("a fully refunded order can return its items to stock once", async (t) => {
+  const f = await fixture(t);
+  const [p] = (await f.create()).products;
+  const { key } = await f.send(f.checkout, { items: [{ id: p.id, cents: p.cents, quantity: 1 }] }, 201);
+  const path = "/manage/order/" + key + "/restock";
+  const stock = async () => (await f.send("/manage")).shop.products[0].stock;
+  await f.send(path, {}, 409);
+  f.setPayment(paid);
+  await f.send("/order/" + f.till + "/" + key);
+  assert.equal(await stock(), 0);
+  f.setPayment({ ...paid, refunded: "42500000" });
+  await f.send(path, {}, 409);
+  f.setPayment({ ...paid, refunded: "45000000" });
+  assert.equal((await f.api.request(path, { method: "PUT", body: "{}" })).status, 401);
+  await Promise.all([f.send(path, {}), f.send(path, {})]);
+  assert.equal(await stock(), 1);
+  assert.equal((await f.send("/manage")).orders[0].restocked, true);
+});
+
 test("a published shop names its till, and its link ignores letter case", async (t) => {
   const f = await fixture(t);
   await f.create();

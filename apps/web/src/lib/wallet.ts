@@ -6,6 +6,7 @@
 import { Keypair, TransactionBuilder, type contract } from "@stellar/stellar-sdk";
 import { StellarWalletsKit, Networks } from "@creit.tech/stellar-wallets-kit";
 import { defaultModules } from "@creit.tech/stellar-wallets-kit/modules/utils";
+import { approving, stage } from "./approval";
 import { NETWORK_PASSPHRASE } from "./config";
 import { addTrustline, friendbot, hasTrustline, accountExists } from "./chain";
 
@@ -39,7 +40,7 @@ export async function connectExtension(): Promise<Wallet> {
     kind: "extension",
     address,
     signTransaction: (xdr, opts) =>
-      kit().signTransaction(xdr, { networkPassphrase: NETWORK_PASSPHRASE, address, ...opts }),
+      approving(() => kit().signTransaction(xdr, { networkPassphrase: NETWORK_PASSPHRASE, address, ...opts })),
   };
 }
 
@@ -58,6 +59,7 @@ export function demoWallet(role: Role): Wallet {
     signTransaction: async (xdr) => {
       const tx = TransactionBuilder.fromXDR(xdr, NETWORK_PASSPHRASE);
       tx.sign(kp);
+      stage.set("sending");
       return { signedTxXdr: tx.toXDR(), signerAddress: kp.publicKey() };
     },
   };

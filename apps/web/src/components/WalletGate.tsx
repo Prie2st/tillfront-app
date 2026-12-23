@@ -21,7 +21,9 @@ import { explain } from "../lib/errors";
 import { ErrorPopup, type ErrorNotice } from "./ErrorPopup";
 import { Dialog, CopyButton, Icon, SimpleHeader } from "./Workspace";
 import { shortAddr } from "../lib/money";
-import { useDemoServices } from "./ui";
+import { stage, tookCancel } from "../lib/approval";
+import { ActionStatus, useDemoServices } from "./ui";
+import { Link } from "react-router-dom";
 
 export function WalletGate({
   role,
@@ -45,6 +47,7 @@ export function WalletGate({
   const [error, setError] = useState<ErrorNotice | null>(null);
   const [needsTrust, setNeedsTrust] = useState(false);
   const services = useDemoServices();
+  const approval = stage.use();
 
   async function useDemo() {
     setError(null);
@@ -57,6 +60,7 @@ export function WalletGate({
     } catch (e) {
       setError({ reason: explain(e, "wallet") });
     } finally {
+      stage.set(null);
       setBusy(null);
     }
   }
@@ -66,7 +70,7 @@ export function WalletGate({
     setBusy(mode === "new" ? "Creating your passkey wallet…" : "Waiting for your passkey…");
     try {
       const w = mode === "new"
-        ? await createPasskeyWallet(role, remember)
+        ? await createPasskeyWallet(role, remember, () => setBusy("Passkey saved. Setting up your wallet…"))
         : await connectExistingPasskey(role, remember, () => setBusy("Verifying your wallet on Stellar…"));
       if (remember) localStorage.setItem(addressKey, w.address);
       else localStorage.removeItem(addressKey);
@@ -78,10 +82,11 @@ export function WalletGate({
           reason: "Passkey sign-in couldn’t load.",
           action: { label: "Refresh page", run: () => window.location.reload() },
         });
-      } else {
+      } else if (!tookCancel()) {
         setError({ reason: explain(e, "passkey") });
       }
     } finally {
+      stage.set(null);
       setBusy(null);
     }
   }
@@ -113,6 +118,7 @@ export function WalletGate({
     } catch (e) {
       setError({ reason: explain(e) });
     } finally {
+      stage.set(null);
       setBusy(null);
     }
   }
@@ -158,13 +164,14 @@ export function WalletGate({
     function onStorage(event: StorageEvent) {
       if (event.key !== addressKey && event.key !== null) return;
       if (localStorage.getItem(addressKey) === wallet?.address) return;
+      if (wallet && role === "merchant") endSession(wallet);
       setShowAccount(false);
       setWallet(null);
       setStep("options");
     }
     window.addEventListener("storage", onStorage);
     return () => window.removeEventListener("storage", onStorage);
-  }, [wallet, addressKey, remember]);
+  }, [wallet, addressKey, remember, role]);
 
   function disconnect() {
     if (wallet && role === "merchant") endSession(wallet);
@@ -189,11 +196,11 @@ export function WalletGate({
     disconnect();
   }
 
-  const status = busy && (
+  const status = busy && (approval === "approve" ? <ActionStatus /> : (
     <p className="small muted" role="status" aria-live="polite">
       <i className="spinner" /> {busy}
     </p>
-  );
+  ));
   const popup = error && <ErrorPopup {...error} dismiss={() => setError(null)} />;
 
   if (!wallet) {
@@ -347,7 +354,17 @@ export function WalletGate({
             </div>
           ) : (
             <>
-              <p className="muted small">Stellar testnet</p>
+              {role === "merchant" && (
+                <div className="account-links narrow-only">
+                  <Link to="/merchant?view=shop" onClick={() => setShowAccount(false)}>
+                    <Icon name="settings" /> Settings <Icon name="next" />
+                  </Link>
+                  <Link to="/lend" onClick={() => setShowAccount(false)}>
+                    <Icon name="lend" /> Lend <Icon name="next" />
+                  </Link>
+                </div>
+              )}
+              <p className="muted small">Wallet address · Stellar testnet</p>
               <code>{wallet.address}</code>
               <div className="stack">
                 <CopyButton value={wallet.address} label="Copy address" />

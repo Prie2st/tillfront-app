@@ -13,7 +13,7 @@ const CAPITAL_ERRORS: Record<number, string> = {
   6: "There's no open advance.",
   7: "That's above your advance limit.",
   8: "The vault doesn't have that much cash available right now.",
-  9: "You don't have that many shares.",
+  9: "That's more than your lending balance.",
   10: "This till is blocked from new advances.",
   11: "That's more than what's owed.",
 };
@@ -59,7 +59,7 @@ export function explain(error: unknown, source: ErrorSource = "other"): string {
   if (/already sent recently/i.test(msg)) return "You recently received test USDC. Please wait a few minutes.";
   if (/too many requests|rate limit|\b429\b/i.test(msg)) return "Too many requests. Please wait a moment.";
   if (/reserve saved/i.test(msg)) return "Your reserve was saved, but the funds couldn’t be moved yet.";
-  if (/too small to redeem/i.test(msg)) return "The amount is too small to redeem a share.";
+  if (/too small to redeem/i.test(msg)) return "That amount is too small to withdraw.";
   if (/trustline|enable USDC/i.test(msg)) return "This wallet needs USDC enabled first.";
   if (/balance is not sufficient|insufficient|not enough (balance|funds)/i.test(msg)) return "There aren’t enough funds.";
   if (/hasn.t attested/i.test(msg)) return "Circle hasn’t confirmed the transfer yet.";

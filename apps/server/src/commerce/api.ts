@@ -325,5 +325,42 @@ export function commerce(db: CommerceDB, ledger: Ledger) {
       }),
     );
   });
+
+  // Refunds happen on the ledger and never touch stock by themselves.
+  api.put("/manage/order/:key/restock", async (c) => {
+    const till = await owner(c);
+    const key = c.req.param("key");
+    const current = await db.run(till, (r) => r.get<Order>(orderBucket(till), key));
+    check(current, "Order not found.", 404);
+    const payment = await ledger.payment(till, current.id);
+    check(
+      payment && BigInt(payment.refunded) >= BigInt(payment.amount) + BigInt(payment.tip),
+      "Refund the whole order before returning its items to stock.",
+      409,
+    );
+    return c.json(
+      await db.run(till, async (r) => {
+        const shop = await shopOf(r, till);
+        const o = await r.get<Order>(orderBucket(till), key);
+        check(o, "Order not found.", 404);
+        reconcile(o, shop, payment);
+        // A short or mismatched order never took its full quantity out of stock.
+        check(validPayment(o) && !o.shortage, "Update the stock for these products by hand.", 409);
+        if (!o.restocked) {
+          for (const line of o.lines) {
+            const p = shop.products.find((p) => p.id === line.id);
+            if (p && p.stock !== null) {
+              p.stock = Math.min(1_000_000, p.stock + line.quantity);
+              p.revision++;
+            }
+          }
+          o.restocked = true;
+        }
+        await r.put(orderBucket(till), key, o);
+        await r.put("shop", till, shop);
+        return { ok: true };
+      }),
+    );
+  });
   return api;
 }

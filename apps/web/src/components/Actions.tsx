@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { Amount, Dialog, Icon } from "./Workspace";
-import { TxLink, useAction, useDemoServices } from "./ui";
+import { ActionStatus, TxLink, useAction, useDemoServices } from "./ui";
 import { toUnits, fromUnits } from "../lib/money";
 
 export function exact(units: bigint) {
@@ -29,6 +29,7 @@ export function MoneyDialog({
   zero = false,
   domain,
   initial = "",
+  after,
 }: {
   title: string;
   close: () => void;
@@ -39,6 +40,8 @@ export function MoneyDialog({
   zero?: boolean;
   domain: "till" | "capital" | "swap";
   initial?: string;
+  /** Shown once confirmed, above Done. */
+  after?: ReactNode;
 }) {
   const [amount, set] = useState(initial);
   const [done, setDone] = useState(false);
@@ -62,6 +65,7 @@ export function MoneyDialog({
           <h2>Confirmed</h2>
           <div className="number">{exact(value)}</div>
           <TxLink hash={tx.hash} />
+          {after}
           <button className="primary big" onClick={close}>
             Done
           </button>
@@ -92,12 +96,21 @@ export function MoneyDialog({
           >
             {tx.busy ? "Confirming…" : action + (!issue ? " " + exact(value) : "")}
           </button>
+          {tx.busy && <ActionStatus />}
         </div>
       )}
     </Dialog>
   );
 }
-export function Faucet({ address, refresh }: { address: string; refresh: () => Promise<void> }) {
+export function Faucet({
+  address,
+  refresh,
+  primary,
+}: {
+  address: string;
+  refresh: () => Promise<void>;
+  primary?: boolean;
+}) {
   const tx = useAction();
   const services = useDemoServices();
   if (services?.faucet === false) {
@@ -106,6 +119,7 @@ export function Faucet({ address, refresh }: { address: string; refresh: () => P
   return (
     <div className="stack">
       <button
+        className={primary ? "primary big" : undefined}
         disabled={tx.busy}
         onClick={() =>
           tx.run(async () => {

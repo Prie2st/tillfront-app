@@ -13,6 +13,8 @@ import { fromUnits, usd } from "../lib/money";
 import type { Wallet } from "../lib/wallet";
 
 const SCALE = 1_000_000n; // share price precision
+/** Shares round down by a fraction of a cent, so $5 in shouldn't read as $4.99. */
+const nearestCent = (units: bigint) => usd(units + 50_000n);
 
 export function Lend() {
   return (
@@ -43,7 +45,8 @@ function Vault({ wallet, account, connect }: { wallet?: Wallet; account?: ReactN
     [],
   );
   const cfg = DEPLOYMENT.capitalConfig;
-  const price = v && v.shares > 0n ? Number((v.assets * SCALE) / v.shares) / Number(SCALE) : 1;
+  // Shares start at 1:1 with USDC, so the price is the return since launch.
+  const growth = v && v.shares > 0n ? Number(((v.assets - v.shares) * SCALE) / v.shares) / Number(SCALE / 100n) : 0;
 
   return (
     <Workspace account={account}>
@@ -80,17 +83,17 @@ function Vault({ wallet, account, connect }: { wallet?: Wallet; account?: ReactN
           <section className="reveal" key={tab}>
             {tab === "Overview" ? (
               <>
-                <Line label="Total assets">{usd(v.assets)}</Line>
+                <Line label="Total in the vault">{usd(v.assets)}</Line>
                 <Line label="Available cash" hint="Available for withdrawals">
                   {usd(v.cash)}
                 </Line>
                 <Line label="Lent to merchants">{usd(v.receivable)}</Line>
-                <Line label="Share price" hint="Started at 1.0000">
-                  {price.toFixed(4)}
+                <Line label="Growth since launch" hint="From advance fees, less any losses">
+                  {growth.toFixed(2)}%
                 </Line>
                 <p>
-                  Deposits fund merchant advances. A flat {cfg.fee_bps / 100}% fee increases the share price as
-                  merchants repay from {cfg.repay_bps / 100}% of each sale.
+                  Deposits fund cash advances for shops. Shops pay a flat {cfg.fee_bps / 100}% fee and repay from{" "}
+                  {cfg.repay_bps / 100}% of each sale. Lenders share the fees in proportion to what they put in.
                 </p>
               </>
             ) : (
@@ -132,18 +135,16 @@ function Position({ wallet, cash, update }: { wallet: Wallet; cash: bigint; upda
 
   const [modal, show] = useState<"deposit" | "withdraw" | "bridge" | "swap" | null>(null);
   const [busy, lock] = useState(false);
-  if (!p) return <LoadState label="your position" error={error} retry={refresh} />;
+  if (!p) return <LoadState label="your balance" error={error} retry={refresh} />;
   const close = () => show(null);
   const max = p.value < cash ? p.value : cash;
   const changed = () => Promise.all([refresh(), update()]);
   return (
     <>
       <div className="balance">
-        <span>Your position</span>
-        <strong>{usd(p.value)}</strong>
-        <small>
-          {fromUnits(p.shares, 2, 7)} shares · {usd(p.bal)} in wallet
-        </small>
+        <span>Your lending balance</span>
+        <strong>{nearestCent(p.value)}</strong>
+        <small>{usd(p.bal)} in your wallet</small>
       </div>
       <div className="actions">
         <button className="primary" onClick={() => show("deposit")}>
@@ -157,9 +158,9 @@ function Position({ wallet, cash, update }: { wallet: Wallet; cash: bigint; upda
       </div>
       {DEPLOYMENT.cctp?.swap && (
         <div className="bridgeLinks">
-          {p.xbal > 0n && <button onClick={() => show("swap")}>Deposit {exact(p.xbal)} bridged USDC</button>}
+          {p.xbal > 0n && <button onClick={() => show("swap")}>Deposit {exact(p.xbal)} from another network</button>}
           <button className="plain" onClick={() => show("bridge")}>
-            Transfer from another chain <Icon name="next" />
+            Bring USDC from another network <Icon name="next" />
           </button>
         </div>
       )}
@@ -200,18 +201,12 @@ function Position({ wallet, cash, update }: { wallet: Wallet; cash: bigint; upda
           max={max}
           domain="capital"
           action="Withdraw"
-          summary={(amount) => {
-            const shares = amount === p.value ? p.shares : p.assets ? (amount * p.total) / p.assets : 0n;
-            return (
-              <>
-                <Line label="Redeem">{fromUnits(shares, 2, 7)} shares</Line>
-                <p>
-                  Your wallet receives the value of these shares at the current price. Withdrawals depend on vault
-                  cash.
-                </p>
-              </>
-            );
-          }}
+          summary={(amount) => (
+            <>
+              <Line label="Left in the vault">{nearestCent(p.value > amount ? p.value - amount : 0n)}</Line>
+              <p>The money goes to your wallet. You can withdraw as long as the vault has cash available.</p>
+            </>
+          )}
           submit={async (amount) => {
             const shares = amount === p.value ? p.shares : (amount * p.total) / p.assets;
             if (!shares) throw Error("Amount too small to redeem a share.");
@@ -223,14 +218,14 @@ function Position({ wallet, cash, update }: { wallet: Wallet; cash: bigint; upda
       )}
       {modal === "swap" && (
         <MoneyDialog
-          title="Deposit bridged USDC"
+          title="Deposit USDC from another network"
           action="Deposit"
           domain="swap"
           close={close}
           max={p.xbal}
           initial={fromUnits(p.xbal, 2, 7).replaceAll(",", "")}
           summary={() => (
-            <p>Swap Circle USDC 1:1 for test USDC and deposit into the vault. Unpaid advances can cause losses.</p>
+            <p>Your USDC converts one-to-one to test USDC and goes into the vault. Unpaid advances can cause losses.</p>
           )}
           submit={async (amount) => {
             const r = await send(

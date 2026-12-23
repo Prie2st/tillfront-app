@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ErrorPopup } from "./ErrorPopup";
 import { explain, type ErrorSource } from "../lib/errors";
+import { canCancel, cancelPrompt, stage, tookCancel } from "../lib/approval";
 import { EXPLORER_TX } from "../lib/config";
+import { Icon } from "./Workspace";
 
 // Only hide a funding action when the server explicitly reports it is unavailable.
 export function useDemoServices() {
@@ -68,6 +70,48 @@ export function usePoll<T>(load: () => Promise<T>, ms: number, deps: unknown[]) 
   return { data, error, refresh };
 }
 
+/** Says what an action is waiting for. Device prompts can open behind other windows. */
+export function ActionStatus({ sending = "Sending…" }: { sending?: string }) {
+  const step = stage.use();
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    setSlow(false);
+    const timer = setTimeout(() => setSlow(true), step === "approve" ? 5_000 : 15_000);
+    return () => clearTimeout(timer);
+  }, [step]);
+  return (
+    <div className="action-status" role="status">
+      {step === "approve" ? (
+        <span>
+          <i className="spinner" /> Waiting for your approval
+        </span>
+      ) : (
+        <>
+          {step === "approved" && (
+            <span>
+              <Icon name="check" /> Approved
+            </span>
+          )}
+          <span>
+            <i className="spinner" /> {step ? sending : "Getting ready…"}
+          </span>
+        </>
+      )}
+      {slow && step === "approve" && (
+        <>
+          <small>Look for a prompt from your device or wallet. It may be behind this window.</small>
+          {canCancel() && (
+            <button type="button" className="link" onClick={cancelPrompt}>
+              Cancel and try again
+            </button>
+          )}
+        </>
+      )}
+      {slow && step !== "approve" && <small>Still working. This can take a minute. Keep this page open.</small>}
+    </div>
+  );
+}
+
 /** Runs an async action with busy/error/result state for a button. */
 export function useAction() {
   const [busy, setBusy] = useState(false);
@@ -77,12 +121,14 @@ export function useAction() {
     setBusy(true);
     setError(null);
     setHash(undefined);
+    stage.set(null);
     try {
       const h = await fn();
       if (h) setHash(h);
     } catch (e) {
-      setError(explain(e, source));
+      if (!tookCancel()) setError(explain(e, source));
     } finally {
+      stage.set(null);
       setBusy(false);
     }
   }

@@ -4,12 +4,13 @@ import { Line, MoneyDialog, exact } from "./Actions";
 import { Link, useSearchParams } from "react-router-dom";
 import { useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
-import { TxLink, useAction, usePoll } from "./ui";
+import { ActionStatus, TxLink, useAction, usePoll } from "./ui";
 import { Local } from "./Local";
 import { send, till } from "../lib/contracts";
 import { EXPLORER_TX } from "../lib/config";
 import { CURRENCIES, isCurrency, saveCurrency, savedCurrency, type Currency } from "../lib/fx";
 import { shortAddr, usd } from "../lib/money";
+import { isStoreOrder } from "../lib/store";
 import {
   download,
   historyCsv,
@@ -80,6 +81,7 @@ export function ShopCard({ wallet, tillId }: { wallet: Wallet; tillId: string })
                   >
                     {save.busy ? "Saving…" : "Save name"}
                   </button>
+                  {save.busy && <ActionStatus />}
                 </div>
               </Dialog>
             )}
@@ -266,6 +268,7 @@ function Row({
   onChange: () => void;
 }) {
   const [view, set] = useState<"details" | "refund" | null>(open ? "details" : null);
+  const [returned, setReturned] = useState(false);
   const inbound = e.kind === "paid" || e.kind === "received";
   const total = e.kind === "paid" ? e.amount + e.tip : e.amount;
   const title = {
@@ -339,12 +342,22 @@ function Row({
           domain="till"
           summary={() => (
             <p>
-              Send USDC back to {shortAddr(e.payer)}. Enter a partial amount or use the full balance. Refunds can’t
-              be undone.
+              Send money back to the customer. Refund part of the payment or use the full amount. Refunds can’t be
+              undone.
+              {isStoreOrder(e.order) &&
+                " Stock doesn’t change by itself. After a full refund you can put the items back in stock."}
             </p>
           )}
+          after={
+            returned && (
+              <Link className="pill" to={"/merchant?view=store&tab=Orders&order=" + e.order}>
+                Put items back in stock
+              </Link>
+            )
+          }
           submit={async (amount) => {
             const r = await send(till(tillId, wallet).refund({ order_id: e.order, amount }), wallet);
+            setReturned(amount === left && isStoreOrder(e.order));
             onChange();
             return r;
           }}
