@@ -1,7 +1,8 @@
 import {
-  Account, Address, Asset, BASE_FEE, Contract, Keypair, Networks,
+  Account, Address, Asset, Contract, Keypair, Networks,
   TransactionBuilder, nativeToScVal, rpc, xdr,
 } from "@stellar/stellar-sdk";
+import { MAX_FEE } from "./relay.js";
 
 const UNIT = 10_000_000n;
 const COLLATERAL = 3_000n * UNIT;
@@ -50,7 +51,7 @@ async function borrow(server: rpc.Server, faucet: Keypair, source: Account, pool
   const me = new Address(faucet.publicKey()).toScVal();
   // Same atomic supply-collateral (2) and borrow (4) as scripts/demo-setup.mjs.
   const requests = xdr.ScVal.scvVec([request(XLM, COLLATERAL, 2), request(token, BATCH, 4)]);
-  const tx = new TransactionBuilder(source, { fee: BASE_FEE, networkPassphrase: Networks.TESTNET })
+  const tx = new TransactionBuilder(source, { fee: MAX_FEE, networkPassphrase: Networks.TESTNET })
     .addOperation(new Contract(pool).call("submit", me, me, me, requests))
     .setTimeout(60)
     .build();

@@ -21,7 +21,6 @@ import { Hono } from "hono";
 import { serve } from "@hono/node-server";
 import {
   Address,
-  BASE_FEE,
   Contract,
   Keypair,
   Networks,
@@ -30,7 +29,7 @@ import {
   nativeToScVal,
   rpc,
 } from "@stellar/stellar-sdk";
-import { enqueue, relay, type RelayConfig } from "./relay.js";
+import { MAX_FEE, enqueue, relay, type RelayConfig } from "./relay.js";
 import { Indexer } from "./indexer.js";
 import { commerce } from "./commerce/api.js";
 import { CommerceDB } from "./commerce/storage.js";
@@ -93,7 +92,7 @@ async function sendTokens(to: string): Promise<string> {
   const account = env.FAUCET_AUTO_REFILL === "0"
     ? await server.getAccount(faucet.publicKey())
     : await faucetSource(server, faucet, deployment, AMOUNT);
-  const tx = new TransactionBuilder(account, { fee: BASE_FEE, networkPassphrase: PASSPHRASE })
+  const tx = new TransactionBuilder(account, { fee: MAX_FEE, networkPassphrase: PASSPHRASE })
     .addOperation(
       new Contract(deployment.token).call(
         "transfer",
