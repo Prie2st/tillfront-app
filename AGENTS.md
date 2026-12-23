@@ -1,7 +1,5 @@
 # AGENTS.md
 
-Notes for AI coding agents (and humans in a hurry) working on Tillfront.
-
 ## Start the demo
 
 ```bash
