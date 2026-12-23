@@ -7,7 +7,8 @@ import { Local } from "../components/Local";
 import { EXPLORER_CONTRACT, EXPLORER_TX } from "../lib/config";
 import { isCurrency, type Currency } from "../lib/fx";
 import { shortAddr } from "../lib/money";
-import { readOrder, tillHistory, tillInfo } from "../lib/tillinfo";
+import { readOrder, tillHistory } from "../lib/tillinfo";
+import { tillWithName } from "../lib/store";
 
 /** A customer receipt, built entirely from on-chain data. */
 export function Receipt() {
@@ -20,7 +21,7 @@ export function Receipt() {
     async () => {
       if (!ok) return null;
       const id = BigInt(order);
-      const [info, o] = await Promise.all([tillInfo(tillId), readOrder(tillId, id)]);
+      const [info, o] = await Promise.all([tillWithName(tillId), readOrder(tillId, id)]);
       // The payment transaction, if it's still in the RPC's ~7-day event window.
       const events = o ? await tillHistory(tillId).catch(() => []) : [];
       const paid = events.find((e) => e.kind === "paid" && e.order === id);

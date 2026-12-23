@@ -4,6 +4,7 @@ import { CopyButton, Dialog, Icon, LoadState } from "../components/Workspace";
 import { usePoll } from "../components/ui";
 import { usd } from "../lib/money";
 import { exact } from "../components/Actions";
+import { salesSummary } from "../lib/sales";
 import type { Wallet } from "../lib/wallet";
 import { tillInfo } from "../lib/tillinfo";
 import {
@@ -574,8 +575,8 @@ function OrderDetail({
         </Link>
       )}
       {o.payment && (
-        <Link to="/merchant?view=activity" className="link">
-          Manage refunds in Activity <Icon name="arrow" />
+        <Link to={"/merchant?view=activity&order=" + o.id} className="link">
+          {state === "Refunded" ? "View payment" : "Refund order"} <Icon name="arrow" />
         </Link>
       )}
       {issue && <small className="error">{issue}</small>}
@@ -597,38 +598,7 @@ function OrderDetail({
 function Analytics({ orders }: { orders: Order[] }) {
   const [days, setDays] = useState(7);
   const [selected, inspect] = useState<number | null>(null);
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const dates = Array.from(
-    { length: days },
-    (_, i) => new Date(today.getFullYear(), today.getMonth(), today.getDate() - days + i + 1),
-  );
-  const step = days === 90 ? 7 : days === 30 ? 3 : 1;
-  const bars = Array<bigint>(Math.ceil(days / step)).fill(0n);
-  const top = new Map<string, { name: string; quantity: number; cents: number }>();
-  let net = 0n,
-    refunds = 0n,
-    qr = 0n,
-    count = 0,
-    units = 0;
-  for (const o of orders) {
-    const p = o.payment;
-    if (!p || p.timestamp < dates[0].getTime() || BigInt(p.amount) !== BigInt(o.cents) * 100000n) continue;
-    const revenue = BigInt(p.amount) + BigInt(p.tip) - BigInt(p.refunded);
-    if (o.channel === "qr") qr += revenue;
-    const bucket = Math.floor((dates.filter((d) => d.getTime() <= p.timestamp).length - 1) / step);
-    bars[bucket] += revenue;
-    net += revenue;
-    refunds += BigInt(p.refunded);
-    count++;
-    for (const l of o.lines) {
-      const item = top.get(l.id) ?? { name: l.name, quantity: 0, cents: 0 };
-      item.quantity += l.quantity;
-      item.cents += l.quantity * l.cents;
-      units += l.quantity;
-      top.set(l.id, item);
-    }
-  }
+  const { dates, step, bars, top, net, refunds, qr, count, units } = salesSummary(orders, days);
   const max = bars.reduce((a, b) => (a > b ? a : b), 1n);
   const date = (d: Date) => d.toLocaleDateString([], { month: "short", day: "numeric" });
   const interval = (i: number) =>
@@ -703,22 +673,19 @@ function Analytics({ orders }: { orders: Order[] }) {
         </dl>
       </div>
       <h2>Top products</h2>
-      {[...top]
-        .sort(([, a], [, b]) => b.cents - a.cents)
-        .slice(0, 10)
-        .map(([id, item]) => (
-          <div className="store-row" key={id}>
-            <div>
-              <b>{item.name}</b>
-              <small>{item.quantity} sold</small>
-            </div>
-            <b>{money(item.cents)}</b>
+      {top.slice(0, 10).map((item) => (
+        <div className="store-row" key={item.id}>
+          <div>
+            <b>{item.name}</b>
+            <small>{item.quantity} sold</small>
           </div>
-        ))}
+          <b>{money(item.cents)}</b>
+        </div>
+      ))}
       {!count && <p>No verified storefront payments yet for these dates.</p>}
       <small>
         Only catalogue orders count here. Net sales include tips and subtract refunds on the day of the sale.
-        Product totals exclude tips and refunds.
+        Fully refunded orders don’t count as orders or items sold. Product totals exclude tips and partial refunds.
       </small>
     </div>
   );

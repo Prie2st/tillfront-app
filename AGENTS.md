@@ -28,6 +28,8 @@ One command, Node.js 22.13+ only. It installs dependencies, builds the contract 
 ./scripts/test.sh                                   # build wasm + all contract tests (needs Rust and the Stellar CLI)
 npm run build -w @tillfront/web                     # type-check + production build of the web app
 npm run typecheck -w @tillfront/server              # type-check the API
+npm test -w @tillfront/server                       # API tests (set TEST_DATABASE_URL and COMMERCE_TEST_DATABASE_URL to also run them on Postgres)
+npm test -w @tillfront/web                          # web unit tests
 ```
 
 On Windows, if Rust paths get too long, set `CARGO_TARGET_DIR` to a short folder (e.g. `C:/rust-target`).

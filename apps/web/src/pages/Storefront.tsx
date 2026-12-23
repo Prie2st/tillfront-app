@@ -1,17 +1,22 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { QRCodeSVG } from "qrcode.react";
 import { CopyButton, Dialog, Icon, LoadState } from "../components/Workspace";
 import { usePoll } from "../components/ui";
 import {
+  find,
   money,
   orderNumber,
   orderUrl,
   photoUrl,
   request,
+  restoreCart,
+  saveCart,
+  savedCart,
   shopUrl,
   status,
   storeKey,
+  type Cart,
   type Order,
   type Product,
   type Shop,
@@ -29,24 +34,30 @@ export function ProductPhoto({ product: p }: { product: Product }) {
 
 export function Storefront() {
   const { slug = "" } = useParams();
-  const shop = usePoll(() => request<Shop>("/shops/" + encodeURIComponent(slug)), 30000, [slug]);
-  if (!shop.data || shop.data.slug !== slug || shop.error)
+  const { data, error, refresh } = usePoll(
+    async () => ({ slug, ...(await find<Shop>("/shops/" + encodeURIComponent(slug))) }),
+    30000,
+    [slug],
+  );
+  if (!data || data.slug !== slug)
     return (
       <div className="public-shop">
-        <LoadState label="storefront" error={shop.error} retry={shop.refresh} />
+        <LoadState label="storefront" error={error} retry={refresh} />
       </div>
     );
-  return <Browse key={shop.data.till} shop={shop.data} refresh={shop.refresh} />;
+  if (!data.found)
+    return (
+      <div className="welcome center stack">
+        <img src="/landing/lender-shop.webp" width="150" height="150" alt="" />
+        <h1>This shop isn’t open</h1>
+        <p>The link may be wrong, or the shop may be closed for now. Check with the shop, then try again.</p>
+        <button onClick={refresh}>Check again</button>
+      </div>
+    );
+  // A missed refresh keeps the last catalogue, so an open cart or QR code stays put.
+  return <Browse key={data.found.till} shop={data.found} stale={!!error} refresh={refresh} />;
 }
 
-type Cart = Record<string, number>;
-function saved(till: string): Cart {
-  try {
-    return JSON.parse(localStorage.getItem(storeKey(till)) || "{}") ?? {};
-  } catch {
-    return {};
-  }
-}
 function Quantity({
   value,
   change,
@@ -70,11 +81,13 @@ function Quantity({
     </div>
   );
 }
-function Browse({ shop, refresh }: { shop: Shop; refresh: () => void }) {
+function Browse({ shop, stale, refresh }: { shop: Shop; stale: boolean; refresh: () => void }) {
   const nav = useNavigate();
   const [term, search] = useState("");
   const [category, filter] = useState("");
-  const [cart, setCart] = useState<Cart>(() => saved(shop.till));
+  const [cart, setCart] = useState<Cart>(() => savedCart(shop.till));
+  // One id per checkout attempt, so retrying can't reserve the same cart twice.
+  const attempt = useRef<string>(undefined);
   const [modal, show] = useState<Product | "cart" | null>(null);
   const [issue, warn] = useState("");
   const [busy, lock] = useState(false);
@@ -104,11 +117,8 @@ function Browse({ shop, refresh }: { shop: Shop; refresh: () => void }) {
     const next = { ...cart, [p.id]: value };
     if (!value) delete next[p.id];
     setCart(next);
-    try {
-      localStorage.setItem(storeKey(shop.till), JSON.stringify(next));
-    } catch {
-      /* Browsing can continue with the in-memory cart. */
-    }
+    saveCart(shop.till, next);
+    attempt.current = undefined;
     warn("");
   }
   const picker = (p: Product) => (
@@ -117,8 +127,10 @@ function Browse({ shop, refresh }: { shop: Shop; refresh: () => void }) {
   async function checkout(asQr: boolean) {
     lock(true);
     warn("");
+    attempt.current ??= crypto.randomUUID();
     try {
       const { key } = await request<{ key: string }>("/checkout/" + shop.till, "POST", {
+        key: attempt.current,
         channel: asQr ? "qr" : "online",
         items: lines.map((p) => ({ id: p.id, cents: p.cents, quantity: cart[p.id] })),
       });
@@ -130,6 +142,7 @@ function Browse({ shop, refresh }: { shop: Shop; refresh: () => void }) {
       } catch {
         /* A storage error must not interrupt an order already reserved. */
       }
+      attempt.current = undefined;
       setCart({});
       show(null);
       if (asQr) setQr(url);
@@ -189,6 +202,11 @@ function Browse({ shop, refresh }: { shop: Shop; refresh: () => void }) {
           />
         </div>
       </div>
+      {stale && (
+        <button className="link" onClick={refresh}>
+          Couldn’t update the catalogue. Retry
+        </button>
+      )}
       {categories.length > 0 && (
         <div className="shop-filters">
           {["", ...categories].map((cat) => (
@@ -327,15 +345,15 @@ function Browse({ shop, refresh }: { shop: Shop; refresh: () => void }) {
         </Dialog>
       )}
       {qr && (
-        <Dialog
-          title="Scan to check out"
-          close={() => {
+        <QrOrder
+          url={qr}
+          till={shop.till}
+          close={(expired) => {
+            if (expired) setCart(restoreCart(shop.till, expired));
             setQr("");
             refresh();
           }}
-        >
-          <QrOrder url={qr} till={shop.till} />
-        </Dialog>
+        />
       )}
     </div>
   );
@@ -344,27 +362,50 @@ function Browse({ shop, refresh }: { shop: Shop; refresh: () => void }) {
 type Purchase = { order: Order; slug: string; name: string; pickup: string };
 function usePurchase(till: string, key: string) {
   return usePoll(
-    () => request<Purchase>("/order/" + encodeURIComponent(till) + "/" + encodeURIComponent(key)),
+    () => find<Purchase>("/order/" + encodeURIComponent(till) + "/" + encodeURIComponent(key)),
     8000,
     [till, key],
   );
 }
 
-function QrOrder({ url, till }: { url: string; till: string }) {
+function QrOrder({ url, till, close }: { url: string; till: string; close: (expired?: Order) => void }) {
   const { data, error } = usePurchase(till, url.split("/").pop()!);
-  return (
-    <div className="center stack">
-      {data && <h2>{money(data.order.cents)}</h2>}
-      {data && !data.order.payment && data.order.expires > Date.now() && (
-        <div className="qr">
-          <QRCodeSVG value={location.origin + url} size={220} title="Checkout link" />
+  const order = data?.found?.order;
+  const state = order && status(order);
+  if (order?.payment && state !== "Amount mismatch" && state !== "Refunded")
+    return (
+      <Dialog title={"Order " + orderNumber(order)} close={() => close()}>
+        <div className="center stack" role="status">
+          <span className="success">
+            <Icon name="check" />
+          </span>
+          <h2>Payment received</h2>
+          <div className="number">{exact(BigInt(order.payment.amount) + BigInt(order.payment.tip))}</div>
+          {BigInt(order.payment.tip) > 0n && <small>Includes a {exact(BigInt(order.payment.tip))} tip</small>}
+          <button className="primary big" onClick={() => close()}>
+            Next order
+          </button>
         </div>
-      )}
-      <p role="status">{error || (data ? status(data.order) : "Checking payment…")}</p>
-      {data && !data.order.payment && data.order.expires > Date.now() && (
-        <CopyButton label="Copy checkout link" value={location.origin + url} />
-      )}
-    </div>
+      </Dialog>
+    );
+  return (
+    <Dialog title="Scan to check out" close={() => close()}>
+      <div className="center stack">
+        {order && <h2>{money(order.cents)}</h2>}
+        {state === "Awaiting payment" && (
+          <div className="qr">
+            <QRCodeSVG value={location.origin + url} size={220} title="Checkout link" />
+          </div>
+        )}
+        <p role="status">{error || state || "Checking payment…"}</p>
+        {state === "Awaiting payment" && <CopyButton label="Copy checkout link" value={location.origin + url} />}
+        {state === "Expired" && (
+          <button className="primary big" onClick={() => close(order)}>
+            Put items back in cart
+          </button>
+        )}
+      </div>
+    </Dialog>
   );
 }
 
@@ -412,7 +453,8 @@ export function OrderLines({ order }: { order: Order }) {
 export function StoreCheckout() {
   const { till = "", key = "" } = useParams();
   const { data, error, refresh } = usePurchase(till, key);
-  const expires = data?.order.expires;
+  const nav = useNavigate();
+  const expires = data?.found?.order.expires;
   const [now, tick] = useState(Date.now);
   useEffect(() => {
     if (!expires) return;
@@ -420,7 +462,14 @@ export function StoreCheckout() {
     return () => clearTimeout(timer);
   }, [expires]);
   if (!data) return <LoadState label="order" error={error} retry={refresh} />;
-  const { order, name, pickup, slug } = data;
+  if (!data.found)
+    return (
+      <div className="welcome center">
+        <h1>Order not found</h1>
+        <p>This order link isn’t complete. Ask the shop for the link again.</p>
+      </div>
+    );
+  const { order, name, pickup, slug } = data.found;
   const closed = !!order.payment || order.expires <= Math.max(Date.now(), now);
   const state = status(order);
   const instructions: Record<string, string> = {
@@ -430,7 +479,7 @@ export function StoreCheckout() {
     "Ready for pickup": "Show your order number at the shop to collect your items.",
     Completed: "Your order has been collected.",
     Refunded: "The shop returned your payment to your wallet.",
-    Expired: "The 15-minute hold ended. Return to the shop to start a new order.",
+    Expired: "The 15-minute hold ended and no payment arrived. Put your items back in the cart to try again.",
   };
   return (
     <div className={"store-checkout" + (closed ? " finished" : "")}>
@@ -474,9 +523,15 @@ export function StoreCheckout() {
                 <CopyButton label="Copy tracking link" value={location.href} />
               </>
             ) : (
-              <Link className="primary pill" to={shopUrl(slug)}>
-                Return to shop
-              </Link>
+              <button
+                className="primary"
+                onClick={() => {
+                  restoreCart(till, order);
+                  nav(shopUrl(slug));
+                }}
+              >
+                Put items back in cart
+              </button>
             )}
           </div>
         ) : (

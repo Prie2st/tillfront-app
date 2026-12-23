@@ -21,6 +21,7 @@ import type { Ledger } from "./stellar.js";
 type Access = { address: string; till: string; kind: "challenge" | "session" };
 const token = () => randomBytes(32).toString("hex");
 const accessKey = (value: string) => value.slice(0, 13) + createHash("sha256").update(value).digest("hex");
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 const orderBucket = (till: string) => "orders:" + till;
 
 async function shopOf(db: Records, till: string) {
@@ -224,11 +225,11 @@ export function commerce(db: CommerceDB, ledger: Ledger) {
   api.get("/register/:till", async (c) => {
     const till = c.req.param("till");
     const shop = await db.run(till, (r) => r.get<Shop>("shop", till));
-    return c.json({ slug: shop?.published ? shop.slug : null });
+    return c.json(shop?.published ? { slug: shop.slug, name: shop.name } : { slug: null, name: null });
   });
 
   api.get("/shops/:slug", async (c) => {
-    const slug = c.req.param("slug");
+    const slug = c.req.param("slug").toLowerCase();
     const till = await db.run(slug, (r) => r.get<string>("slug", slug));
     check(till, "Shop not found.", 404);
     return c.json(
@@ -243,8 +244,12 @@ export function commerce(db: CommerceDB, ledger: Ledger) {
   api.post("/checkout/:till", async (c) => {
     const till = c.req.param("till");
     const b = await json(c);
+    check(b.key === undefined || (typeof b.key === "string" && UUID.test(b.key)), "Invalid checkout.");
+    const key = b.key as string | undefined;
     return c.json(
       await db.run(till, async (r) => {
+        // A retry after a lost response returns the order it already reserved.
+        if (key && (await r.get<Order>(orderBucket(till), key))) return { key };
         const shop = await shopOf(r, till);
         const orders = await r.all<Order>(orderBucket(till));
         check(
@@ -253,6 +258,7 @@ export function commerce(db: CommerceDB, ledger: Ledger) {
           429,
         );
         const order = reserve(shop, orders, b.items);
+        if (key) order.key = key;
         if (b.channel === "qr") order.channel = "qr";
         await r.put(orderBucket(till), order.key, order);
         return { key: order.key };
