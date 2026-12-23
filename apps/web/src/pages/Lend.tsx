@@ -9,7 +9,7 @@ import { VaultActivity } from "../components/VaultActivity";
 import { capital, send, usdcSwap } from "../lib/contracts";
 import { tokenBalance } from "../lib/chain";
 import { DEPLOYMENT, EXPLORER_CONTRACT } from "../lib/config";
-import { fromUnits, shortAddr, usd } from "../lib/money";
+import { fromUnits, usd } from "../lib/money";
 import type { Wallet } from "../lib/wallet";
 
 const SCALE = 1_000_000n; // share price precision
@@ -50,7 +50,7 @@ function Vault({ wallet, account, connect }: { wallet?: Wallet; account?: ReactN
       <div className="spread">
         <h1>Lending vault</h1>
         <a className="address" target="_blank" rel="noreferrer" href={EXPLORER_CONTRACT + DEPLOYMENT.capital}>
-          {shortAddr(DEPLOYMENT.capital)} <Icon name="up" />
+          View on Stellar <Icon name="up" />
         </a>
       </div>
       {v ? (
@@ -60,11 +60,14 @@ function Vault({ wallet, account, connect }: { wallet?: Wallet; account?: ReactN
           ) : (
             <>
               <div className="balance">
-                <span>Total vault assets</span>
+                <span>Total in the lending pool</span>
                 <strong>{usd(v.assets)}</strong>
-                <small>USDC on Stellar testnet</small>
+                <small>Test USDC on Stellar</small>
               </div>
-              <div className="center connect">{connect}</div>
+              <div className="center connect">
+                <p>Pool your test dollars with other lenders to fund cash advances for shops.</p>
+                {connect}
+              </div>
             </>
           )}
           <div className="tabs">

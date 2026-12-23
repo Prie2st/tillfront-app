@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { Amount, Dialog, Icon } from "./Workspace";
-import { TxLink, useAction } from "./ui";
+import { TxLink, useAction, useDemoServices } from "./ui";
 import { toUnits, fromUnits } from "../lib/money";
 
 export function exact(units: bigint) {
@@ -99,6 +99,10 @@ export function MoneyDialog({
 }
 export function Faucet({ address, refresh }: { address: string; refresh: () => Promise<void> }) {
   const tx = useAction();
+  const services = useDemoServices();
+  if (services?.faucet === false) {
+    return <p className="notice small" role="status">Free test funds are unavailable here. Use a wallet that already has test USDC, or send test USDC to your wallet address.</p>;
+  }
   return (
     <div className="stack">
       <button
@@ -117,7 +121,7 @@ export function Faucet({ address, refresh }: { address: string; refresh: () => P
           }, "faucet")
         }
       >
-        {tx.busy ? "Getting test USDC…" : "Get 25 test USDC"}
+        {tx.busy ? "Adding test funds…" : "Add $25 in test USDC"}
       </button>
       {tx.errorPopup}
       <TxLink hash={tx.hash} />

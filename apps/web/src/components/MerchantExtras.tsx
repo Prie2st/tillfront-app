@@ -36,7 +36,7 @@ export function ShopCard({ wallet, tillId }: { wallet: Wallet; tillId: string })
     <>
       <h1>Shop settings</h1>
       <section className="settings">
-        <h2>Shop name</h2>
+        <h2>Till name</h2>
         {info.version >= 2 ? (
           <>
             <div className="spread">
@@ -51,9 +51,9 @@ export function ShopCard({ wallet, tillId }: { wallet: Wallet; tillId: string })
               </button>
             </div>
             {editing && (
-              <Dialog title="Shop name" close={() => edit(false)} busy={save.busy}>
+              <Dialog title="Till name" close={() => edit(false)} busy={save.busy}>
                 <div className="stack">
-                  <label htmlFor="shop">Shown to customers at checkout and on receipts</label>
+                  <label htmlFor="shop">Shown on register payments and receipts. Edit your online shop name in Store.</label>
                   <input
                     id="shop"
                     placeholder="e.g. Mia’s Bakery"
@@ -233,7 +233,7 @@ export function ActivityCard({
         !compact && (
           <small>
             {data.source === "indexer"
-              ? "History from the Tillfront indexer"
+              ? "Showing saved payment history"
               : "Recent history only. Stellar keeps about 7 days of events."}
           </small>
         )
@@ -279,6 +279,7 @@ function Row({
         </span>
         <span>
           {title}
+          {"order" in e && " #" + String(e.order).slice(-6)}
           {refunded > 0n && e.kind === "paid" && " · " + (left > 0n ? "Partly refunded" : "Refunded")}
           <small>{time}</small>
         </span>

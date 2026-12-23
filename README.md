@@ -151,6 +151,7 @@ The trial's other transactions (passkey relayer, tips and refunds in the browser
 
 ## What works today
 
+- [x] Pickup storefronts with shareable catalogues, carts, order tracking and sales analytics. Tested a 14.75 test USDC purchase through pickup using demo wallets, and store sign-in with a virtual passkey. Browser extension sign-in for store management has not been tested.
 - [x] Till, Capital vault, Factory and mock pool contracts
 - [x] 43 integration tests, run against the compiled wasm: payments and duplicate orders, direct-transfer accounting, period bucketing, underwriting limits, full advance lifecycle with automatic repayment, repayment can't be bypassed, LP share price and liquidity limits, write-offs, yield accrual and auto-divest on withdraw, factory deployment, the testnet USDC swap (1:1, pay-through with repayment split, vault deposit, reserve limit), tips (recorded, split for repayment), refunds (partial/full, over-refund and unknown orders rejected, merchant-only, pulled from Blend, removed from underwriting), shop name
 - [x] Typed TypeScript clients generated from the contracts ([`packages/`](packages))
@@ -181,6 +182,18 @@ Needs only **Node.js 22.13+** (no Rust, no Stellar CLI, no wallet). It:
 4. starts the API (faucet, fee relayer for passkey wallets, event indexer) and the web app on free ports, and prints the URL. Ctrl+C stops both.
 
 Then open `/merchant` (pick **Try with a demo wallet** or a passkey), open a till, ring up a sale, open the payment page from the QR screen and pay it. `/lend` shows the vault, every merchant and the vault's activity.
+
+### Try a storefront
+
+1. Open a till and go to **Store**. Sign the wallet challenge to manage the catalogue. The API verifies till ownership and grants an eight-hour session. Signing in does not transfer funds.
+2. Choose a permanent shop link, add pickup instructions and publish. Add products with a price in test USDC, optional photo, category and stock count. Hide products to take them off the menu.
+3. Open `/s/<shop-link>` in a second browser. Add products to the cart and check out directly or scan the payment QR on another device. Keep the order link private. Anyone with it can see the items and pickup status.
+4. Pay on Stellar testnet. In **Store → Orders**, mark a paid order ready and then completed at pickup. Use **Activity** for refunds and adjust stock manually for returned items.
+5. **Analytics** covers catalogue orders from direct checkout and payment QR. Net sales include tips and deduct refunds on the original payment date. Keypad-only sales remain in **Activity**.
+
+The API stores catalogues, photos, reservations and pickup records off-chain. Local development defaults to SQLite in `apps/server/data/commerce-testnet.db`. On Vercel, set a server-only `DATABASE_URL` or `POSTGRES_URL` for PostgreSQL with permission to create the `tillfront_commerce` table. Use a separate database for previews. Without shared storage the hosted store API returns an error. Keep the event indexer running to pick up payments and refunds when the customer closes checkout.
+
+This testnet demo supports pickup only, with up to 200 products per shop. Checkout holds stock for 15 minutes. The till contract can still receive late payments. Review stock warnings and mismatched payments before handing over goods.
 
 ### Automatic testnet faucet refills
 

@@ -32,6 +32,9 @@ import {
 } from "@stellar/stellar-sdk";
 import { enqueue, relay, type RelayConfig } from "./relay.js";
 import { Indexer } from "./indexer.js";
+import { commerce } from "./commerce/api.js";
+import { CommerceDB } from "./commerce/storage.js";
+import { commerceLedger } from "./commerce/stellar.js";
 import { PostgresIndexer } from "./postgres.js";
 import { faucetSource, FaucetUnavailable, type FaucetDeployment } from "./refill.js";
 
@@ -42,6 +45,7 @@ const deployment = JSON.parse(
     ? readFileSync(resolve(env.DEPLOYMENT), "utf8")
     : readFileSync(new URL("../../../deployments/testnet.json", import.meta.url), "utf8"),
 ) as FaucetDeployment & {
+  admin: string;
   capital: string;
   factory: string;
   tillWasmHash: string;
@@ -153,6 +157,8 @@ if (indexer instanceof Indexer && !onVercel) {
   }
   app.use("/api/*", async (c, next) => {
     if (c.req.method !== "GET" || c.req.path === "/api/health") return next();
+    const store = c.req.path.startsWith("/api/commerce/");
+    if (store && c.req.path !== "/api/commerce/manage") return next();
     if (Date.now() - lastSync > 5000) {
       try {
         refresh ??= sync(indexer).finally(() => { refresh = undefined; });
@@ -161,7 +167,7 @@ if (indexer instanceof Indexer && !onVercel) {
         // Connection errors can contain database URLs. Never log them verbatim.
         console.error("Indexer sync failed", error instanceof Error && error.message.startsWith("History gap:")
           ? error.message : "Check database and RPC availability");
-        return c.json({ error: "Full history unavailable" }, 503);
+        if (!store) return c.json({ error: "Full history unavailable" }, 503);
       }
     }
     await next();
@@ -169,6 +175,16 @@ if (indexer instanceof Indexer && !onVercel) {
 }
 
 const isContract = (id: string) => StrKey.isValidContract(id);
+
+const storeDB = new CommerceDB(
+  [env.VERCEL_ENV ?? "local", deployment.factory, deployment.startLedger].join(":"),
+  databaseUrl,
+  onVercel ? undefined : resolve(env.COMMERCE_DB ?? "data/commerce-testnet.db"),
+);
+app.route("/api/commerce", commerce(storeDB, commerceLedger(server, deployment, async id => {
+  if (!indexer) return [];
+  return indexer.eventsOf(id, { afterLedger: 0, through: await indexer.indexedLedger() });
+})));
 
 app.get("/api/indexer", async (c) => {
   if (!indexer) return c.json({ error: "Indexer is off" }, 503);
