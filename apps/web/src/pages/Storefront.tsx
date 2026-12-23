@@ -127,7 +127,8 @@ function Browse({ shop, stale, refresh }: { shop: Shop; stale: boolean; refresh:
   async function checkout(asQr: boolean) {
     lock(true);
     warn("");
-    attempt.current ??= crypto.randomUUID();
+    // Plain-HTTP dev hosts have no randomUUID. The server then picks the id.
+    attempt.current ??= crypto.randomUUID?.();
     try {
       const { key } = await request<{ key: string }>("/checkout/" + shop.till, "POST", {
         key: attempt.current,
