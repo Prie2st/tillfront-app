@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from "react";
+import type { IconName } from "./Icon";
 import { Amount, Dialog, Icon } from "./Workspace";
 import { ActionStatus, TxLink, useAction, useDemoServices } from "./ui";
 import { toUnits, fromUnits } from "../lib/money";
@@ -7,9 +8,24 @@ export function exact(units: bigint) {
   return "$" + fromUnits(units, 2, 7);
 }
 
-export function Line({ label, children, hint }: { label: string; children: ReactNode; hint?: ReactNode }) {
+export function Line({
+  label,
+  children,
+  hint,
+  icon,
+}: {
+  label: string;
+  children: ReactNode;
+  hint?: ReactNode;
+  icon?: IconName;
+}) {
   return (
     <div className="line">
+      {icon && (
+        <span className="line-icon">
+          <Icon name={icon} />
+        </span>
+      )}
       <span>
         {label}
         {hint && <small>{hint}</small>}

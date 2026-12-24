@@ -146,7 +146,7 @@ function Manage({ till, session, logout }: { till: string; session: string; logo
       <div className="spread">
         <h1>Store</h1>
         <button onClick={() => setEdit("shop")}>
-          <Icon name="settings" />
+          <Icon name="edit" />
           Edit shop
         </button>
       </div>
@@ -173,8 +173,15 @@ function Manage({ till, session, logout }: { till: string; session: string; logo
         </div>
       </div>
       <div className="tabs">
-        {["Catalogue", "Orders", "Analytics"].map((t) => (
+        {(
+          [
+            ["Catalogue", "catalogue"],
+            ["Orders", "orders"],
+            ["Analytics", "analytics"],
+          ] as const
+        ).map(([t, icon]) => (
           <button key={t} aria-pressed={active === t} onClick={() => setParams({ view: "store", tab: t })}>
+            <Icon name={icon} />
             {t}
             {t === "Orders" && waiting > 0 && (
               <span className="badge" role="img" aria-label={waiting + " to prepare"}>
@@ -480,6 +487,7 @@ function ProductForm({ product: p, save }: { product?: Product; save: Save }) {
       <div className="row">
         {preview && <img className="image-preview" alt="Product preview" src={preview} />}
         <label className="upload-photo">
+          <Icon name="upload" />
           {upload ? "Processing…" : preview ? "Replace photo" : "Add photo"}
           <input
             type="file"

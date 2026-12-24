@@ -19,7 +19,7 @@ export function TxLink({ hash, label = "View transaction" }: { hash?: string; la
   if (!hash) return null;
   return (
     <a className="small" href={EXPLORER_TX + hash} target="_blank" rel="noreferrer">
-      {label} ↗
+      {label} <Icon name="up" />
     </a>
   );
 }

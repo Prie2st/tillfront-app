@@ -185,7 +185,7 @@ function Browse({ shop, stale, refresh }: { shop: Shop; stale: boolean; refresh:
           {shop.description && <p>{shop.description}</p>}
           {shop.pickup && (
             <small className="pickup-info">
-              <Icon name="shop" />
+              <Icon name="pickup" />
               {shop.pickup}
             </small>
           )}
@@ -507,7 +507,7 @@ export function StoreCheckout() {
           </div>
           <OrderLines order={order} />
           <div className="pickup-details">
-            <Icon name="shop" />
+            <Icon name="pickup" />
             <div>
               <b>Pickup at {name}</b>
               {pickup && <small>{pickup}</small>}

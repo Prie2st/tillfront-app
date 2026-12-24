@@ -1,7 +1,12 @@
 /* Workspace. Keep these overrides local to application routes. */
 main.app {
   --ink: #111213;
-  --muted: #61646a;
+  --muted: #60646d;
+  --gutter: clamp(24px, 4vw, 64px);
+  --page-top: clamp(28px, 4vh, 52px);
+  --title: clamp(28px, 2.7vw, 36px);
+  --section: clamp(20px, 1.8vw, 24px);
+  --caption: 14px;
   --line: #e4e5e7;
   --brand: #117051;
   --ok: var(--brand);
@@ -17,7 +22,8 @@ main.app {
     500 16px/1.5 "DM Sans",
     Arial,
     sans-serif;
-  letter-spacing: -0.015em;
+  letter-spacing: -0.012em;
+  font-optical-sizing: auto;
 }
 .app {
   & :focus-visible {
@@ -28,21 +34,21 @@ main.app {
   & h2,
   & h3 {
     margin: 0;
-    font-weight: 600;
+    font-weight: 625;
     letter-spacing: -0.035em;
     line-height: 1.2;
     text-wrap: balance;
   }
   & h1 {
-    font-size: clamp(28px, 2.5vw, 36px);
+    font-size: var(--title);
     letter-spacing: -0.045em;
   }
   & h2 {
-    font-size: 22px;
+    font-size: var(--section);
   }
   & p {
     color: var(--muted);
-    font-weight: 430;
+    font-weight: 450;
     margin: 12px 0;
     text-wrap: pretty;
   }
@@ -53,7 +59,7 @@ main.app {
   & small,
   & .small,
   & label {
-    font-size: 14px;
+    font-size: var(--caption);
     line-height: 1.45;
     color: var(--muted);
     font-weight: 475;
@@ -72,6 +78,11 @@ main.app {
   & svg {
     flex: none;
   }
+  & a[target="_blank"]:not(.pill, .address) > svg {
+    width: 1.15em;
+    height: 1.15em;
+    vertical-align: -0.2em;
+  }
   & .error {
     color: var(--error);
     font-size: 14px;
@@ -87,7 +98,7 @@ main.app {
   & .choices {
     display: flex;
     flex-direction: column;
-    gap: 14px;
+    gap: 16px;
   }
   & .stack > p,
   & .choices p {
@@ -99,7 +110,7 @@ main.app {
     display: inline-flex;
     justify-content: center;
     align-items: center;
-    gap: 9px;
+    gap: 8px;
     min-height: 48px;
     border: 0;
     border-radius: 99px;
@@ -127,8 +138,8 @@ main.app {
   }
   & .big,
   & .actions > * {
-    font-size: 17px;
-    min-height: 54px;
+    font-size: 16px;
+    min-height: 52px;
     width: 100%;
     padding: 12px 18px;
   }
@@ -185,7 +196,7 @@ main.app {
     gap: 24px;
   }
   & .simple-header {
-    padding: clamp(20px, 2.5vw, 36px) clamp(22px, 4.1vw, 88px);
+    padding: clamp(16px, 2.5vw, 32px) var(--gutter);
   }
   & .tf-brand {
     color: var(--ink);
@@ -209,7 +220,7 @@ main.app {
   & .entry {
     display: grid;
     place-items: center;
-    padding: 24px 22px 90px;
+    padding: 24px var(--gutter) 80px;
     min-height: calc(100svh - 130px);
   }
   & .login,
@@ -221,17 +232,19 @@ main.app {
     animation: tfReveal 0.45s var(--ease);
   }
   & .login img {
-    margin-bottom: 18px;
+    display: block;
+    margin: 0 auto 20px;
   }
   & .login h1,
   & .welcome h1 {
     font-weight: 600;
-    font-size: 38px;
+    font-size: clamp(30px, 4vw, 38px);
     letter-spacing: -0.045em;
   }
   & .login p {
     margin: 12px auto 28px;
-    max-width: 37ch;
+    max-width: 38ch;
+    text-wrap: balance;
   }
   & .welcome {
     padding: clamp(60px, 12vh, 140px) 14px 30px;
@@ -297,15 +310,16 @@ main.app {
     cursor: pointer;
   }
   & .workspace {
-    --rail: clamp(208px, 18vw, 276px);
-    padding: 0 24px 0 calc(var(--rail) + 24px);
+    --rail: clamp(224px, 19vw, 272px);
+    padding: 0 var(--gutter) 0 calc(var(--rail) + var(--gutter));
   }
   & .workspace aside {
     position: fixed;
     inset: 0 auto 0 0;
     flex-direction: column;
     align-items: stretch;
-    padding: 32px 18px 24px;
+    gap: 32px;
+    padding: var(--page-top) 16px 24px;
     border-right: 1px solid var(--line);
     width: var(--rail);
     background: white;
@@ -313,19 +327,20 @@ main.app {
     overflow-y: auto;
   }
   & aside .tf-brand {
-    margin-left: 12px;
+    min-height: 48px;
+    margin-left: 16px;
   }
   & aside nav {
     display: grid;
-    gap: 5px;
-    margin-top: 22px;
+    gap: 4px;
   }
   & aside nav a {
     display: flex;
     align-items: center;
     text-decoration: none;
-    gap: 14px;
-    padding: 14px 16px;
+    gap: 12px;
+    padding: 13px 16px;
+    font-weight: 550;
     color: var(--muted);
     border-radius: 16px;
     transition: background-color 0.25s;
@@ -388,14 +403,14 @@ main.app {
     gap: 18px;
   }
   & .sidebar-end .network {
-    padding-left: 14px;
+    padding-left: 16px;
   }
   & .account {
     min-width: 0;
     justify-content: flex-start;
     text-align: left;
-    gap: 10px;
-    padding: 9px;
+    gap: 8px;
+    padding: 8px;
     border-radius: 16px;
   }
   & .account > svg,
@@ -433,15 +448,16 @@ main.app {
     width: 32px;
   }
   & .canvas {
-    max-width: 704px;
+    max-width: 848px;
     margin-inline: auto;
-    padding: clamp(40px, 6vh, 76px) 0 88px;
+    padding: var(--page-top) 0 80px;
   }
-  & .workspace[data-view="store"] .canvas {
-    max-width: 896px;
-  }
+  & .canvas > h1:first-child,
+  & .canvas > section:first-child > .spread:first-child,
   & .canvas > .spread:first-child,
   & .store-manager > .spread:first-child {
+    display: flex;
+    align-items: center;
     min-height: 48px;
   }
   &
@@ -467,7 +483,7 @@ main.app {
   & .balance {
     display: grid;
     justify-items: center;
-    margin: clamp(38px, 6vh, 72px) 0 32px;
+    margin: clamp(32px, 5vh, 64px) 0 28px;
     color: var(--muted);
     text-align: center;
     gap: 4px;
@@ -476,9 +492,9 @@ main.app {
   & .number {
     display: block;
     color: var(--ink);
-    font-size: clamp(44px, 5vw, 68px);
-    line-height: 1.16;
-    font-weight: 550;
+    font-size: clamp(46px, 5.25vw, 72px);
+    line-height: 1.15;
+    font-weight: 600;
     letter-spacing: -0.05em;
     max-width: 100%;
     overflow-wrap: anywhere;
@@ -489,16 +505,16 @@ main.app {
   & .actions {
     display: grid;
     grid-template-columns: 1fr 1fr;
-    gap: 14px;
+    gap: 16px;
   }
   & .tabs {
     display: flex;
-    gap: 26px;
+    gap: 32px;
     border-bottom: 1px solid var(--line);
-    margin: 36px 0 12px;
+    margin: 32px 0 8px;
   }
   & .tabs button {
-    padding: 12px 0 16px;
+    padding: 12px 0 14px;
     color: var(--muted);
     background: none;
     border-radius: 0;
@@ -535,6 +551,18 @@ main.app {
   & .line > span {
     min-width: 0;
   }
+  & .line-icon {
+    display: grid;
+    place-items: center;
+    flex: 0 0 40px;
+    height: 40px;
+    border-radius: 50%;
+    background: var(--bg);
+  }
+  & .line-icon + span {
+    flex: 1;
+    font-weight: 575;
+  }
   & .line b {
     flex-shrink: 0;
     max-width: 60%;
@@ -550,18 +578,28 @@ main.app {
     margin: 24px 0;
   }
   & .settings {
-    display: block;
-    padding-block: 30px;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    justify-items: start;
+    gap: 8px 32px;
+    padding-block: 32px;
   }
   & .settings span,
   & .checkout b {
     overflow-wrap: anywhere;
   }
-  & .settings h2 {
-    margin-bottom: 14px;
+  & .settings > :is(h2, p, a) {
+    grid-column: 1;
+    margin: 0;
   }
-  & .settings select {
-    margin: 4px 0;
+  & .settings > :is(button, select) {
+    grid-column: 2;
+    grid-row: 1 / 3;
+    width: auto;
+    justify-self: end;
+  }
+  & .settings > select {
+    max-width: 228px;
   }
   & .activity li {
     border: 0;
@@ -684,7 +722,7 @@ main.app {
     margin: 6px 0 -8px;
   }
   & .dialog-body {
-    padding: 24px 26px 28px;
+    padding: 24px 28px 28px;
   }
   & .dialog-body > .spread:first-child {
     margin-bottom: 24px;
@@ -762,12 +800,16 @@ main.app {
   }
   & .register .number {
     margin-bottom: 6px;
+    font-size: clamp(40px, 6vw, 52px);
+    font-variant-numeric: tabular-nums;
   }
   & .keypad {
     margin: 24px 0;
     gap: 6px;
   }
   & .keypad button {
+    font-variant-numeric: tabular-nums;
+    font-weight: 550;
     font-size: 26px;
     background: white;
     min-height: clamp(46px, 7.5vh, 70px);
@@ -905,21 +947,26 @@ body:has(.app dialog[open]) {
   }
 }
 @media (max-width: 800px) {
+  main.app {
+    --gutter: clamp(16px, 5vw, 32px);
+  }
   .app {
     & .workspace {
-      padding: 0 22px;
+      padding: 0 var(--gutter);
     }
     & .workspace aside {
+      min-height: 80px;
       flex-direction: row;
       align-items: center;
       position: static;
       border-right: none;
       overflow: visible;
-      padding: 18px 0;
+      padding: 16px 0;
       gap: 6px;
       width: 100%;
     }
     & aside .tf-brand {
+      min-height: 0;
       margin-left: 0;
     }
     & .tf-brand {
@@ -954,8 +1001,9 @@ body:has(.app dialog[open]) {
       border-top: 1px solid var(--line);
     }
     & aside nav a {
-      font-size: 12px;
+      font-size: 13px;
       flex-direction: column;
+      min-width: 0;
       gap: 4px;
       padding: 8px 0;
       flex: 1;
@@ -1001,11 +1049,11 @@ body:has(.app dialog[open]) {
     & aside nav a[aria-current] {
       background: none;
     }
-    & aside nav a[aria-current] svg {
-      stroke-width: 2.6;
+    & aside nav a[aria-current] svg * {
+      stroke-width: 2.15;
     }
     & .canvas {
-      padding: 26px 0 calc(116px + env(safe-area-inset-bottom));
+      padding: 20px 0 calc(116px + env(safe-area-inset-bottom));
     }
     & .network {
       font-size: 12px;
@@ -1048,6 +1096,19 @@ body:has(.app dialog[open]) {
     }
   }
 }
+@media (max-width: 680px), (min-width: 801px) and (max-width: 980px) {
+  .app .settings {
+    display: flex;
+    flex-direction: column;
+    align-items: start;
+    gap: 12px;
+    padding-block: 24px;
+  }
+  .app .settings > select {
+    width: 100%;
+    max-width: none;
+  }
+}
 @media (max-width: 560px) {
   .app dialog {
     margin: auto 0 0;
@@ -1062,32 +1123,36 @@ body:has(.app dialog[open]) {
   }
   .app .simple-header:has(.pill) {
     gap: 8px;
-    padding-inline: 16px;
   }
   .app .line {
-    padding-block: 13px;
+    padding-block: 16px;
   }
   .app .tabs {
     margin-top: 24px;
-  }
-  .app .settings {
-    padding-block: 22px;
   }
   .app .simple-header:has(.pill) + .entry .login > img {
     width: 138px;
     height: auto;
   }
-  .app .workspace {
-    padding-inline: 18px;
+  .app .line-icon {
+    flex-basis: 36px;
+    height: 36px;
   }
-  .app .canvas {
-    padding-top: 24px;
+  .app .line small {
+    font-size: 13px;
+    text-wrap: pretty;
+  }
+  .app .canvas > .spread:first-child :is(.address, button),
+  .app .canvas > section:first-child > .spread:first-child button {
+    min-height: 40px;
+    font-size: 14px;
+    padding-inline: 14px;
   }
   .app .login h1 {
     font-size: 33px;
   }
   .app .balance {
-    margin: 34px 0 26px;
+    margin: 28px 0 24px;
   }
   .app .line b {
     font-size: 16px;
@@ -1103,13 +1168,21 @@ body:has(.app dialog[open]) {
     height: 38px;
   }
 }
-@media (max-width: 360px) {
+@media (max-width: 370px) {
+  .app .vault-link span {
+    display: none;
+  }
+  .app .vault-link svg {
+    width: 18px;
+  }
+}
+@media (max-width: 374px) {
+  .app .line-icon {
+    display: none;
+  }
   .app .workspace .network,
   .app .simple-header:has(.pill) .network {
     font-size: 11px;
-  }
-  .app .simple-header {
-    padding-inline: 14px;
   }
   .app .tf-brand {
     font-size: 23px;

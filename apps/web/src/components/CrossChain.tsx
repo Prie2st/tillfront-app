@@ -1,3 +1,4 @@
+import { Icon } from "./Icon";
 import { ErrorPopup } from "./ErrorPopup";
 import { useEffect, useRef, useState } from "react";
 import { TxLink } from "./ui";
@@ -200,7 +201,7 @@ export function CrossChainDeposit({
         <p className="paid small">Arrived on Stellar ✓</p>
         <p className="small">
           <a href={phase.chain.explorer + phase.burnTx} target="_blank" rel="noreferrer">
-            Sent from {phase.chain.name} ↗
+            Sent from {phase.chain.name} <Icon name="up" />
           </a>{" "}
           · <TxLink hash={phase.mintTx || undefined} label="Received on Stellar" />
         </p>
@@ -297,7 +298,7 @@ export function CrossChainDeposit({
             <p className="error small">
               Not enough USDC on {chain.name}. Get test USDC at{" "}
               <a href="https://faucet.circle.com" target="_blank" rel="noreferrer">
-                faucet.circle.com ↗
+                faucet.circle.com <Icon name="up" />
               </a>
             </p>
           )}
@@ -318,7 +319,7 @@ export function CrossChainDeposit({
       {phase.k === "busy" && phase.burnTx && phase.chain && (
         <p className="small">
           <a href={phase.chain.explorer + phase.burnTx} target="_blank" rel="noreferrer">
-            Sent from {phase.chain.name} ↗
+            Sent from {phase.chain.name} <Icon name="up" />
           </a>
         </p>
       )}

@@ -193,10 +193,11 @@ function Dashboard({ wallet, tillId }: { wallet: Wallet; tillId: string }) {
           <div className="reveal" key={tab}>
             {tab === "Overview" ? (
               <>
-                <Line label="Available in your till" hint="Ready to withdraw">
+                <Line icon="till" label="Available in your till" hint="Ready to withdraw">
                   {usd(s.idle)}
                 </Line>
                 <Line
+                  icon="earnings"
                   label="Earning interest in Blend"
                   hint={
                     <button className="link" onClick={() => show("yield")}>
@@ -207,19 +208,24 @@ function Dashboard({ wallet, tillId }: { wallet: Wallet; tillId: string }) {
                   {usd(s.invested)}
                 </Line>
                 <Line
+                  icon="receipt"
                   label="Recent sales"
                   hint={s.activePeriods + " of " + cfg.window_periods + " sales periods active"}
                 >
                   {usd(s.sales)}
                 </Line>
-                <Line label="Your wallet" hint={"Separate from your till · " + shortAddr(wallet.address)}>
+                <Line
+                  icon="wallet"
+                  label="Your wallet"
+                  hint={"Separate from your till · " + shortAddr(wallet.address)}
+                >
                   {usd(s.wallet)}
                 </Line>
               </>
             ) : tab === "Earnings" ? (
               <>
-                <Line label="Earning in Blend">{usd(s.invested)}</Line>
-                <Line label="Keep in your till">{exact(s.keepIdle)}</Line>
+                <Line icon="earnings" label="Earning in Blend">{usd(s.invested)}</Line>
+                <Line icon="till" label="Keep in your till">{exact(s.keepIdle)}</Line>
                 <p>Blend is a lending pool. Money above the amount you keep in your till can earn interest there. Withdrawing brings funds back automatically.</p>
                 <button onClick={() => show("yield")}>Manage earnings</button>
               </>

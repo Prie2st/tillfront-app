@@ -95,18 +95,18 @@ export function Receipt() {
           <p className="small">Order {order}<br />Paid by <code>{shortAddr(o.payer)}</code> · No card fees</p>
           {data.tx ? (
             <a href={EXPLORER_TX + data.tx} target="_blank" rel="noreferrer">
-              Payment transaction ↗
+              Payment transaction <Icon name="up" />
             </a>
           ) : (
             <a href={EXPLORER_CONTRACT + tillId} target="_blank" rel="noreferrer">
-              Till contract ↗
+              Till contract <Icon name="up" />
             </a>
           )}
           {data.refunds.map((r) => (
             <span key={r.tx}>
               {" · "}
               <a href={EXPLORER_TX + r.tx} target="_blank" rel="noreferrer">
-                Refund ↗
+                Refund <Icon name="up" />
               </a>
             </span>
           ))}
