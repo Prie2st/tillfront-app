@@ -1,5 +1,5 @@
 import { ErrorPopup } from "./ErrorPopup";
-import { CopyButton, Dialog, Icon, LoadState } from "./Workspace";
+import { CopyButton, Dialog, Icon, LoadState, Select } from "./Workspace";
 import { Line, MoneyDialog, exact } from "./Actions";
 import { Link, useSearchParams } from "react-router-dom";
 import { useState } from "react";
@@ -40,17 +40,15 @@ export function ShopCard({ wallet, tillId }: { wallet: Wallet; tillId: string })
         <h2>Till name</h2>
         {info.version >= 2 ? (
           <>
-            <div className="spread">
-              <span>{info.name || "Set a name for receipts and checkout"}</span>
-              <button
-                onClick={() => {
-                  setName(info.name ?? "");
-                  edit(true);
-                }}
-              >
-                Edit name
-              </button>
-            </div>
+            <p>{info.name || "Set a name for receipts and checkout"}</p>
+            <button
+              onClick={() => {
+                setName(info.name ?? "");
+                edit(true);
+              }}
+            >
+              <Icon name="edit" /> Edit name
+            </button>
             {editing && (
               <Dialog title="Till name" close={() => edit(false)} busy={save.busy}>
                 <div className="stack">
@@ -92,10 +90,9 @@ export function ShopCard({ wallet, tillId }: { wallet: Wallet; tillId: string })
         )}
       </section>
       <section className="settings">
-        <h2>Display currency</h2>
-        <label htmlFor="cur">Show prices in</label>
-        <select
-          id="cur"
+        <h2 id="currency-title">Display currency</h2>
+        <Select
+          aria-labelledby="currency-title"
           value={cur ?? ""}
           onChange={(e) => {
             const c = isCurrency(e.target.value) ? e.target.value : null;
@@ -109,7 +106,7 @@ export function ShopCard({ wallet, tillId }: { wallet: Wallet; tillId: string })
               {c.code} · {c.name}
             </option>
           ))}
-        </select>
+        </Select>
 
         <p>
           Customers pay in USDC. Estimates use{" "}
@@ -123,7 +120,7 @@ export function ShopCard({ wallet, tillId }: { wallet: Wallet; tillId: string })
         <h2>Staff terminal</h2>
         <p>Staff can take payments without access to your wallet, refunds or advances.</p>
         <button onClick={() => setPairing(true)}>
-          <Icon name="plus" />
+          <Icon name="phone" />
           Add a staff phone
         </button>
         {pairing && (
@@ -195,7 +192,7 @@ export function ActivityCard({
               )
             }
           >
-            <Icon name="down" />
+            <Icon name="download" />
             Export CSV
           </button>
         )}
@@ -315,7 +312,7 @@ function Row({
           {e.kind === "paid" && refunded > 0n && <Line label="Refunded">{exact(refunded)}</Line>}
           <div className="stack center">
             <a href={EXPLORER_TX + e.tx} target="_blank" rel="noreferrer">
-              View transaction ↗
+              View transaction <Icon name="up" />
             </a>
             {e.kind === "paid" && (
               <>

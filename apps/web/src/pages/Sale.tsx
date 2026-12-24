@@ -74,7 +74,7 @@ export function Register({ tillId }: { tillId: string }) {
       <div className="keypad">
         {KEYS.map((k) => (
           <button key={k} aria-label={k === "⌫" ? "Delete digit" : undefined} onClick={() => press(k)}>
-            {k === "⌫" ? <Icon name="delete" /> : k}
+            {k}
           </button>
         ))}
       </div>

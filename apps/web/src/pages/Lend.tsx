@@ -52,8 +52,14 @@ function Vault({ wallet, account, connect }: { wallet?: Wallet; account?: ReactN
     <Workspace account={account}>
       <div className="spread">
         <h1>Lending vault</h1>
-        <a className="address" target="_blank" rel="noreferrer" href={EXPLORER_CONTRACT + DEPLOYMENT.capital}>
-          View on Stellar <Icon name="up" />
+        <a
+          className="address vault-link"
+          aria-label="View on Stellar"
+          target="_blank"
+          rel="noreferrer"
+          href={EXPLORER_CONTRACT + DEPLOYMENT.capital}
+        >
+          <span>View on Stellar</span> <Icon name="up" />
         </a>
       </div>
       {v ? (
@@ -83,12 +89,12 @@ function Vault({ wallet, account, connect }: { wallet?: Wallet; account?: ReactN
           <section className="reveal" key={tab}>
             {tab === "Overview" ? (
               <>
-                <Line label="Total in the vault">{usd(v.assets)}</Line>
-                <Line label="Available cash" hint="Available for withdrawals">
+                <Line icon="lend" label="Total in the vault">{usd(v.assets)}</Line>
+                <Line icon="wallet" label="Available cash" hint="Available for withdrawals">
                   {usd(v.cash)}
                 </Line>
-                <Line label="Lent to merchants">{usd(v.receivable)}</Line>
-                <Line label="Growth since launch" hint="From advance fees, less any losses">
+                <Line icon="shop" label="Lent to merchants">{usd(v.receivable)}</Line>
+                <Line icon="advance" label="Growth since launch" hint="From advance fees, less any losses">
                   {growth.toFixed(2)}%
                 </Line>
                 <p>

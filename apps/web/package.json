@@ -11,6 +11,8 @@
   },
   "dependencies": {
     "@creit.tech/stellar-wallets-kit": "2.8.0",
+    "@hugeicons/core-free-icons": "^4.5.1",
+    "@hugeicons/react": "^1.1.11",
     "@simplewebauthn/browser": "^13.3.0",
     "@stellar/stellar-sdk": "17.4.0",
     "@tillfront/capital": "*",

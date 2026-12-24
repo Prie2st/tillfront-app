@@ -1,4 +1,4 @@
-import { LoadState } from "./Workspace";
+import { Icon, LoadState } from "./Workspace";
 import { usePoll } from "./ui";
 import { EXPLORER_CONTRACT, EXPLORER_TX } from "../lib/config";
 import { shortAddr, usd } from "../lib/money";
@@ -94,7 +94,7 @@ export function VaultActivity({ merchants }: { merchants: boolean }) {
                   </span>
                 </span>
                 <a className="small" href={EXPLORER_TX + e.tx} target="_blank" rel="noreferrer">
-                  View transaction ↗
+                  View transaction <Icon name="up" />
                 </a>
               </div>
             </li>
