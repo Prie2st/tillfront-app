@@ -1,5 +1,5 @@
 import { ErrorPopup } from "./ErrorPopup";
-import { CopyButton, Dialog, Icon, LoadState } from "./Workspace";
+import { CopyButton, Dialog, Icon, LoadState, Select } from "./Workspace";
 import { Line, MoneyDialog, exact } from "./Actions";
 import { Link, useSearchParams } from "react-router-dom";
 import { useState } from "react";
@@ -91,7 +91,7 @@ export function ShopCard({ wallet, tillId }: { wallet: Wallet; tillId: string })
       </section>
       <section className="settings">
         <h2 id="currency-title">Display currency</h2>
-        <select
+        <Select
           aria-labelledby="currency-title"
           value={cur ?? ""}
           onChange={(e) => {
@@ -106,7 +106,7 @@ export function ShopCard({ wallet, tillId }: { wallet: Wallet; tillId: string })
               {c.code} · {c.name}
             </option>
           ))}
-        </select>
+        </Select>
 
         <p>
           Customers pay in USDC. Estimates use{" "}

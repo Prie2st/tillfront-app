@@ -159,12 +159,15 @@
     color: var(--muted);
     opacity: 1;
   }
+  & .shop-tools:has(.select-control) {
+    flex-wrap: wrap;
+  }
+  & .shop-tools .select-control {
+    flex: none;
+  }
   & .shop-tools select {
-    width: auto;
-    max-width: 54%;
     font-size: 15px;
     border-radius: 99px;
-    padding-inline: 16px;
   }
   & .shop-tools button {
     white-space: nowrap;
@@ -903,7 +906,7 @@
   .app .shop-search input {
     padding: 10px 8px 10px 36px;
   }
-  .app .shop-tools :is(button, select) {
+  .app .shop-tools button {
     padding-inline: 14px;
     gap: 4px;
     font-size: 15px;

@@ -1,4 +1,5 @@
 import { Icon } from "./Icon";
+import { Select } from "./Workspace";
 import { ErrorPopup } from "./ErrorPopup";
 import { useEffect, useRef, useState } from "react";
 import { TxLink } from "./ui";
@@ -215,7 +216,7 @@ export function CrossChainDeposit({
       <div className="row">
         <div className="field">
           <label htmlFor="xc-chain">From</label>
-          <select
+          <Select
             id="xc-chain"
             value={chainKey}
             disabled={busy || pending}
@@ -231,7 +232,7 @@ export function CrossChainDeposit({
                 {c.name}
               </option>
             ))}
-          </select>
+          </Select>
         </div>
         {need === undefined && (
           <div className="field">

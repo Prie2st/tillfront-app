@@ -1,11 +1,20 @@
 import { ErrorPopup } from "./ErrorPopup";
-import { useEffect, useLayoutEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useId, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { fromUnits } from "../lib/money";
 import { waitingCount } from "../lib/store";
 import { Icon } from "./Icon";
 
 export { Icon };
+
+export function Select(props: ComponentProps<"select">) {
+  return (
+    <span className="select-control">
+      <select {...props} />
+      <Icon name="chevronDown" />
+    </span>
+  );
+}
 
 function Brand() {
   return (

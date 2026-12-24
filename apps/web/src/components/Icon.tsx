@@ -2,6 +2,7 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import {
   Add01Icon,
   Analytics01Icon,
+  ArrowDown01Icon,
   ArrowDownLeft01Icon,
   ArrowLeft02Icon,
   ArrowRight01Icon,
@@ -44,6 +45,7 @@ const icons = {
   browser: BrowserIcon,
   catalogue: GridViewIcon,
   check: Tick02Icon,
+  chevronDown: ArrowDown01Icon,
   close: Cancel01Icon,
   copy: Copy01Icon,
   down: ArrowDownLeft01Icon,

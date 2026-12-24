@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { CopyButton, Dialog, Icon, LoadState } from "../components/Workspace";
+import { CopyButton, Dialog, Icon, LoadState, Select } from "../components/Workspace";
 import { ActionStatus, usePoll } from "../components/ui";
 import { stage, tookCancel } from "../lib/approval";
 import { usd } from "../lib/money";
@@ -200,13 +200,13 @@ function Manage({ till, session, logout }: { till: string; session: string; logo
         <>
           <div className="shop-tools spread">
             <h2>Pickup orders</h2>
-            <select aria-label="Filter orders" value={filter} onChange={(e) => filterBy(e.target.value)}>
+            <Select aria-label="Filter orders" value={filter} onChange={(e) => filterBy(e.target.value)}>
               {["Open", "All", "Awaiting payment", "Completed", "Refunded", "Expired", "Amount mismatch"].map(
                 (f) => (
                   <option key={f}>{f}</option>
                 ),
               )}
-            </select>
+            </Select>
           </div>
           {!visible.length && (
             <p className="empty">
@@ -661,7 +661,7 @@ function Analytics({ orders }: { orders: Order[] }) {
     <div className="shop-analytics">
       <div className="shop-tools spread">
         <h2>Store sales</h2>
-        <select
+        <Select
           aria-label="Date range"
           value={days}
           onChange={(e) => {
@@ -674,7 +674,7 @@ function Analytics({ orders }: { orders: Order[] }) {
               Last {n} days
             </option>
           ))}
-        </select>
+        </Select>
       </div>
       <div className="analytics-overview">
         <div className="chart-panel">
