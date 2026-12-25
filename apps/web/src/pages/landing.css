@@ -47,7 +47,6 @@ main:has(> .landing) { padding: 0; max-width: none; }
   font-size: clamp(15px,1.1vw,19px);
 }
 .tf-brand { display: inline-flex; align-items: center; gap: 10px; font-size: clamp(28px,2.05vw,38px); font-weight: 720; letter-spacing: -.065em; line-height: 1; margin-right: auto; }
-.tf-brand img { width: 1.25em; filter: brightness(0); }
 .tf-header nav, .tf-footer a, .tf-actions, .tf-actions > span { display: flex; align-items: center; }
 .tf-header nav { gap: clamp(25px,2.75vw,58px); margin-right: 1.9vw; }
 .tf-header nav a, .tf-footer a:not(.tf-button), .tf-footer button { transition: opacity .25s; }
@@ -144,7 +143,7 @@ main:has(> .landing) { padding: 0; max-width: none; }
 .tf-status::before { content: ""; position: absolute; width: 30cqw; height: 8cqw; top: 2.4cqw; left: 35cqw; border-radius: 6cqw; background: #060609; }
 .tf-status svg { width: 17cqw; }
 .tf-shop { margin-block: 6cqw; font-size: 6.4cqw; font-weight: 720; gap: 1cqw; letter-spacing: -.06em; }
-.tf-shop img { width: 8cqw; filter: brightness(0); }
+.tf-shop img { width: 11cqw; }
 .tf-shop span { display: grid; place-items: center; margin-left: auto; border-radius: 50%; width: 10cqw; height: 10cqw; background: #e2e4e9; font-size: 4cqw; letter-spacing: -.03em; }
 .tf-balance { background: #c4baff; border-radius: 6cqw; padding: 5cqw; font-size: 4cqw; letter-spacing: -.02em; }
 .tf-balance strong { font-size: 12cqw; letter-spacing: -.065em; font-weight: 550; display: block; }

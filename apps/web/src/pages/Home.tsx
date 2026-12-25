@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Demo, TillTour } from "./TillTour";
+import { Logo } from "../components/Logo";
 import "./landing.css";
 import { Features } from "./Features";
 import { usePoll } from "../components/ui";
@@ -20,7 +21,7 @@ function Arrow({ diagonal = false }) {
 }
 
 function Brand() {
-  return <a href="#home" className="tf-brand"><img src="/mark.svg" alt="" />Mallow</a>;
+  return <a href="#home" className="tf-brand"><Logo /></a>;
 }
 
 function Navigation({ play }: { play: () => void }) {
@@ -93,7 +94,7 @@ function MerchantPreview() {
               <rect x="45" y="4" width="15" height="6" rx="1"/>
             </svg>
           </div>
-          <div className="tf-shop"><img src="/mark.svg" alt="" />Mallow<span>JD</span></div>
+          <div className="tf-shop"><img src="/mark.svg" alt="" /><span>JD</span></div>
           <div className="tf-balance">
             <span>Till balance</span>
             <strong>$12,480.50</strong>

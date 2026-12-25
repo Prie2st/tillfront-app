@@ -1,3 +1,4 @@
+import { Logo } from "../components/Logo";
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { QRCodeSVG } from "qrcode.react";
@@ -274,8 +275,7 @@ function Browse({ shop, stale, refresh }: { shop: Shop; stale: boolean; refresh:
       )}
       <footer className="shop-footer">
         <Link to="/">
-          <img src="/mark.svg" alt="" width="22" height="14" />
-          Powered by Mallow
+          Powered by <Logo />
         </Link>
       </footer>
       {count > 0 && (

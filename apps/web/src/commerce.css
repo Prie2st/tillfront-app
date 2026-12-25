@@ -391,6 +391,9 @@
     text-align: center;
     font-size: 14px;
   }
+  & .shop-footer .logo {
+    color: var(--ink);
+  }
   & .shop-footer a {
     display: inline-flex;
     align-items: center;

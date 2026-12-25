@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { DEPLOYMENT } from "../lib/config";
 import { CURRENCIES } from "../lib/fx";
+import { Logo } from "../components/Logo";
 import "./features.css";
 
 const terms = DEPLOYMENT.capitalConfig;
@@ -99,7 +100,7 @@ function Checkout() {
       {Array.from({ length: 10 }, (_, i) => <path key={i} d={`M${160 + i * 8} 280 Q${290 + i * 4} 4 ${445 + i * 15} -20`} />)}
     </svg>
     <div className="ft-wallet">
-      <span><img src="/mark.svg" alt="" />Mallow</span>
+      <span><Logo /></span>
       <span className="ft-wallet-balance">Till balance<b>$1,248.50</b></span>
     </div>
     <div className="ft-toast ft-request">

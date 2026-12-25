@@ -5,6 +5,7 @@ import { fromUnits } from "../lib/money";
 import { waitingCount } from "../lib/store";
 import { destinations, lenderView, type WorkspaceName } from "../lib/workspaces";
 import { Icon } from "./Icon";
+import { Logo } from "./Logo";
 
 export { Icon };
 
@@ -20,8 +21,7 @@ export function Select(props: ComponentProps<"select">) {
 function Brand() {
   return (
     <Link to="/" className="tf-brand">
-      <img src="/mark.svg" alt="" />
-      Mallow
+      <Logo />
     </Link>
   );
 }
