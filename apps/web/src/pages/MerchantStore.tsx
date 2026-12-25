@@ -85,7 +85,8 @@ export function MerchantStore({ wallet, till }: { wallet: Wallet; till: string }
 
 function Manage({ till, session, logout }: { till: string; session: string; logout: () => void }) {
   const [params, setParams] = useSearchParams();
-  const active = params.get("tab") || "Catalogue";
+  const tab = params.get("tab");
+  const active = tab === "Orders" || tab === "Analytics" ? tab : "Catalogue";
   const [edit, setEdit] = useState<"shop" | "new" | Product | null>(null);
   // Activity links back to an order after its refund.
   const linked = params.get("order") ?? "";
@@ -144,7 +145,7 @@ function Manage({ till, session, logout }: { till: string; session: string; logo
   return (
     <section className="store-manager">
       <div className="spread">
-        <h1>Store</h1>
+        <h1>{active === "Catalogue" ? "Store" : active}</h1>
         <button onClick={() => setEdit("shop")}>
           <Icon name="edit" />
           Edit shop
@@ -172,7 +173,7 @@ function Manage({ till, session, logout }: { till: string; session: string; logo
           )}
         </div>
       </div>
-      <div className="tabs">
+      <div className="tabs store-tabs">
         {(
           [
             ["Catalogue", "catalogue"],

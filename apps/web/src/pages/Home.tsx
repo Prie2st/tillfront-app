@@ -47,7 +47,7 @@ function Navigation({ play }: { play: () => void }) {
         <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M3 2.5Q3 .4 5 1.6L14 7Q15.6 8 14 9L5 14.4Q3 15.6 3 13.5Z" /></svg>
         Watch demo
       </button>
-      <Link to="/merchant" className="tf-button">Open app <Arrow diagonal /></Link>
+      <Link to="/app" className="tf-button">Open app <Arrow diagonal /></Link>
     </header>
   );
 }

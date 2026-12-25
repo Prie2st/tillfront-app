@@ -23,17 +23,23 @@ import { Dialog, CopyButton, Icon, SimpleHeader } from "./Workspace";
 import { shortAddr } from "../lib/money";
 import { stage, tookCancel } from "../lib/approval";
 import { ActionStatus, useDemoServices } from "./ui";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
+import { lastWorkspaceKey, activeSlotKey, type BusinessSlot } from "../lib/workspaces";
 
 export function WalletGate({
   role,
   children,
   guest,
+  onChangeSlot,
 }: {
   role: Role;
+  onChangeSlot?: (slot: BusinessSlot) => void;
   children: (w: Wallet, account: ReactNode, sponsorAvailable?: boolean) => ReactNode;
   guest?: (connect: ReactNode) => ReactNode;
 }) {
+  const { pathname } = useLocation();
+  const selling = pathname.startsWith("/merchant");
+  const other = role === "merchant" ? "lender" : "merchant";
   const [step, setStep] = useState<"options" | "passkey">("options");
   const [showGate, setShowGate] = useState(false);
   const [showAccount, setShowAccount] = useState(false);
@@ -41,13 +47,28 @@ export function WalletGate({
   const started = useRef(false);
   const addressKey = "tillfront.passkey." + role;
   const [remember, setRemember] = useState(true);
-  const [restoring, setRestoring] = useState(() => rememberedChoice(role) === "passkey");
+  const [restoring, setRestoring] = useState(() => {
+    const choice = rememberedChoice(role);
+    return choice === "passkey" || choice === "demo";
+  });
   const [wallet, setWallet] = useState<Wallet | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<ErrorNotice | null>(null);
   const [needsTrust, setNeedsTrust] = useState(false);
   const services = useDemoServices();
   const approval = stage.use();
+
+  // Offer access to the second wallet for people who used both roles before
+  // the workspaces shared a connection. Never migrate or overwrite their keys.
+  const alternate = onChangeSlot && (rememberedChoice(other) || localStorage.getItem("tillfront.demo." + other)) && (
+    <button className="plain other-wallet" disabled={!!busy || restoring} onClick={() => {
+      if (wallet) endSession(wallet);
+      localStorage.setItem(activeSlotKey, other);
+      onChangeSlot(other);
+    }}>
+      Use saved {other === "merchant" ? "seller" : "lender"} wallet
+    </button>
+  );
 
   async function useDemo() {
     setError(null);
@@ -60,6 +81,7 @@ export function WalletGate({
     } catch (e) {
       setError({ reason: explain(e, "wallet") });
     } finally {
+      setRestoring(false);
       stage.set(null);
       setBusy(null);
     }
@@ -164,7 +186,7 @@ export function WalletGate({
     function onStorage(event: StorageEvent) {
       if (event.key !== addressKey && event.key !== null) return;
       if (localStorage.getItem(addressKey) === wallet?.address) return;
-      if (wallet && role === "merchant") endSession(wallet);
+      if (wallet && role !== "customer") endSession(wallet);
       setShowAccount(false);
       setWallet(null);
       setStep("options");
@@ -174,7 +196,7 @@ export function WalletGate({
   }, [wallet, addressKey, remember, role]);
 
   function disconnect() {
-    if (wallet && role === "merchant") endSession(wallet);
+    if (wallet && role !== "customer") endSession(wallet);
     if (wallet?.kind === "passkey") {
       localStorage.removeItem(addressKey);
       void wallet.disconnect?.().catch(() => {
@@ -187,6 +209,7 @@ export function WalletGate({
     setStep("options");
     setError(null);
     rememberChoice(role, null);
+    if (role !== "customer") localStorage.removeItem(lastWorkspaceKey);
     setWallet(null);
   }
 
@@ -204,9 +227,14 @@ export function WalletGate({
   const popup = error && <ErrorPopup {...error} dismiss={() => setError(null)} />;
 
   if (!wallet) {
+    if (restoring && role !== "customer") return (
+      <div className="entry" role="status">
+        <p><i className="spinner" /> {busy || "Opening your saved wallet…"}</p>
+      </div>
+    );
     const choices = restoring ? (
       <div className="choices">
-        <p className="small muted" role="status"><i className="spinner" /> Opening your saved wallet…</p>
+        <p className="small muted" role="status"><i className="spinner" /> {busy || "Opening your saved wallet…"}</p>
       </div>
     ) : (
       <div className="choices" key={step}>
@@ -236,6 +264,7 @@ export function WalletGate({
               <Icon name="browser" />
               Connect browser wallet
             </button>
+            {alternate}
             <details className="small">
               <summary>Which option should I use?</summary>
               <p>A wallet holds your test balance. Choose the demo to try Tillfront, or use a passkey to sign in with your device.</p>
@@ -305,13 +334,17 @@ export function WalletGate({
     if (role === "customer") return <>{choices}{popup}</>;
     return (
       <>
-        <SimpleHeader switchRole />
+        <SimpleHeader>
+          <Link className="pill" to="/lend">Lend <Icon name="up" /></Link>
+        </SimpleHeader>
         {popup}
         <div className="entry">
           <div className="login">
             <img src="/till-wallet.svg" alt="" width="164" height="134" />
-            <h1>Start selling</h1>
-            <p>Take payments in person or online with test dollars (USDC). No real money moves.</p>
+            <h1>{selling ? "Start selling" : "Welcome to Tillfront"}</h1>
+            <p>{selling
+              ? "Take payments in person or online with test dollars (USDC). No real money moves."
+              : "Use one wallet to run a shop or fund other businesses. You’ll choose a workspace next."}</p>
             {choices}
           </div>
         </div>
@@ -344,8 +377,8 @@ export function WalletGate({
           {resetting ? (
             <div className="stack">
               <p>
-                A new wallet leaves your current test funds behind. You won’t be able to recover this wallet from
-                this browser.
+                A new wallet leaves your test funds behind. You’ll lose access to this wallet in this browser.
+                {role !== "customer" && " This includes your shop and any funds in the lending vault."}
               </p>
               <button onClick={() => setResetting(false)}>Cancel</button>
               <button className="primary" onClick={resetDemo}>
@@ -354,13 +387,10 @@ export function WalletGate({
             </div>
           ) : (
             <>
-              {role === "merchant" && (
+              {selling && (
                 <div className="account-links narrow-only">
                   <Link to="/merchant?view=shop" onClick={() => setShowAccount(false)}>
                     <Icon name="settings" /> Settings <Icon name="next" />
-                  </Link>
-                  <Link to="/lend" onClick={() => setShowAccount(false)}>
-                    <Icon name="lend" /> Lend <Icon name="next" />
                   </Link>
                 </div>
               )}
@@ -368,6 +398,7 @@ export function WalletGate({
               <code>{wallet.address}</code>
               <div className="stack">
                 <CopyButton value={wallet.address} label="Copy address" />
+                {alternate}
                 {wallet.kind === "demo" && <button onClick={() => setResetting(true)}>New demo wallet</button>}
                 <button className="primary" onClick={disconnect}>
                   Disconnect wallet

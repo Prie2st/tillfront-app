@@ -1,31 +1,44 @@
-import { Workspace, Icon, Dialog, LoadState } from "../components/Workspace";
+import { SimpleHeader, Icon, Dialog, LoadState } from "../components/Workspace";
 import { MoneyDialog, Line, Faucet, exact } from "../components/Actions";
 import type { ReactNode } from "react";
 import { useState } from "react";
-import { WalletGate } from "../components/WalletGate";
+import { Link, useOutletContext, useSearchParams } from "react-router-dom";
+import { lenderView } from "../lib/workspaces";
+import { percentage, positionTotals, vaultHistory } from "../lib/lending";
 import { usePoll } from "../components/ui";
 import { CrossChainDeposit } from "../components/CrossChain";
-import { VaultActivity } from "../components/VaultActivity";
+import { Businesses, VaultActivity } from "../components/VaultActivity";
 import { capital, send, usdcSwap } from "../lib/contracts";
 import { tokenBalance } from "../lib/chain";
 import { DEPLOYMENT, EXPLORER_CONTRACT } from "../lib/config";
-import { fromUnits, usd } from "../lib/money";
+import { fromUnits, roundedUsd } from "../lib/money";
 import type { Wallet } from "../lib/wallet";
 
-const SCALE = 1_000_000n; // share price precision
-/** Shares round down by a fraction of a cent, so $5 in shouldn't read as $4.99. */
-const nearestCent = (units: bigint) => usd(units + 50_000n);
-
 export function Lend() {
+  const wallet = useOutletContext<Wallet>();
+  const view = lenderView(useSearchParams()[0].get("view"));
+  if (view === "activity") return (
+    <section><h1>Activity</h1><VaultActivity address={wallet.address} /></section>
+  );
+  if (view === "businesses") return (
+    <section><h1>Businesses</h1><Businesses /></section>
+  );
+  return <Vault wallet={view === "portfolio" ? wallet : undefined} />;
+}
+
+export function PublicVault({ connect }: { connect: ReactNode }) {
   return (
-    <WalletGate role="lender" guest={(connect) => <Vault connect={connect} />}>
-      {(wallet, account) => <Vault wallet={wallet} account={account} />}
-    </WalletGate>
+    <>
+      <SimpleHeader>
+        <Link className="pill" to="/merchant">Sell <Icon name="up" /></Link>
+      </SimpleHeader>
+      <div className="canvas public-vault"><Vault connect={connect} /></div>
+    </>
   );
 }
-function Vault({ wallet, account, connect }: { wallet?: Wallet; account?: ReactNode; connect?: ReactNode }) {
-  const [tab, setTab] = useState("Overview");
 
+function Vault({ wallet, connect }: { wallet?: Wallet; connect?: ReactNode }) {
+  const [tab, setTab] = useState("Overview");
   const {
     data: v,
     error,
@@ -45,65 +58,62 @@ function Vault({ wallet, account, connect }: { wallet?: Wallet; account?: ReactN
     [],
   );
   const cfg = DEPLOYMENT.capitalConfig;
-  // Shares start at 1:1 with USDC, so the price is the return since launch.
-  const growth = v && v.shares > 0n ? Number(((v.assets - v.shares) * SCALE) / v.shares) / Number(SCALE / 100n) : 0;
+
+  const loading = <LoadState label="the vault" error={error} retry={refresh} />;
+  if (wallet) return (
+    <>
+      <div className="spread">
+        <h1>Portfolio</h1>
+        <Link className="address" to="/lend?view=vault">View vault <Icon name="next" /></Link>
+      </div>
+      {v ? <Position wallet={wallet} cash={v.cash} update={refresh} /> : loading}
+      {v && error && <p role="status">Showing the last known vault balance. <button className="link" onClick={refresh}>Retry</button></p>}
+    </>
+  );
 
   return (
-    <Workspace account={account}>
+    <>
       <div className="spread">
         <h1>Lending vault</h1>
-        <a
-          className="address vault-link"
-          aria-label="View on Stellar"
-          target="_blank"
-          rel="noreferrer"
-          href={EXPLORER_CONTRACT + DEPLOYMENT.capital}
-        >
+        <a className="address vault-link" aria-label="View on Stellar" target="_blank" rel="noreferrer"
+          href={EXPLORER_CONTRACT + DEPLOYMENT.capital}>
           <span>View on Stellar</span> <Icon name="up" />
         </a>
       </div>
       {v ? (
         <>
-          {wallet ? (
-            <Position wallet={wallet} cash={v.cash} update={refresh} />
-          ) : (
-            <>
-              <div className="balance">
-                <span>Total in the lending pool</span>
-                <strong>{usd(v.assets)}</strong>
-                <small>Test USDC on Stellar</small>
-              </div>
-              <div className="center connect">
-                <p>Pool your test dollars with other lenders to fund cash advances for shops.</p>
-                {connect}
-              </div>
-            </>
-          )}
-          <div className="tabs">
-            {["Overview", "Merchants", "Activity"].map((t) => (
-              <button aria-pressed={tab === t} key={t} onClick={() => setTab(t)}>
-                {t}
-              </button>
-            ))}
+          <div className="balance">
+            <span>Total in the lending pool</span>
+            <strong>{roundedUsd(v.assets)}</strong>
+            <small>Test USDC on Stellar</small>
           </div>
+          <div className="center connect">
+            <p>Pool your test dollars with other lenders to fund cash advances for shops.</p>
+            {connect ?? <Link to="/lend" className="primary pill">Manage my position <Icon name="arrow" /></Link>}
+          </div>
+          {connect && (
+            <div className="tabs">
+              {["Overview", "Businesses", "Activity"].map((t) => (
+                <button aria-pressed={tab === t} key={t} onClick={() => setTab(t)}>{t}</button>
+              ))}
+            </div>
+          )}
           <section className="reveal" key={tab}>
-            {tab === "Overview" ? (
+            {connect && tab === "Businesses" ? <Businesses /> : connect && tab === "Activity" ? <VaultActivity /> : (
               <>
-                <Line icon="lend" label="Total in the vault">{usd(v.assets)}</Line>
-                <Line icon="wallet" label="Available cash" hint="Available for withdrawals">
-                  {usd(v.cash)}
+                <Line icon="wallet" label="Available cash" hint="Available for withdrawals">{roundedUsd(v.cash)}</Line>
+                <Line icon="shop" label="Lent to shops" hint="Outstanding principal">{roundedUsd(v.receivable)}</Line>
+                <Line icon="analytics" label="Vault utilization" hint="Share of funds currently lent out">
+                  {percentage(v.receivable, v.assets)}
                 </Line>
-                <Line icon="shop" label="Lent to merchants">{usd(v.receivable)}</Line>
-                <Line icon="advance" label="Growth since launch" hint="From advance fees, less any losses">
-                  {growth.toFixed(2)}%
+                <Line icon="advance" label="Growth since launch" hint="Advance fees less any losses">
+                  {percentage(v.assets - v.shares, v.shares)}
                 </Line>
                 <p>
-                  Deposits fund cash advances for shops. Shops pay a flat {cfg.fee_bps / 100}% fee and repay from{" "}
-                  {cfg.repay_bps / 100}% of each sale. Lenders share the fees in proportion to what they put in.
+                  Shops pay a flat {cfg.fee_bps / 100}% fee and repay from {cfg.repay_bps / 100}% of each sale.
+                  Lenders share the fees in proportion to their shares in the vault.
                 </p>
               </>
-            ) : (
-              <VaultActivity merchants={tab === "Merchants"} />
             )}
           </section>
           <p className="notice small">
@@ -111,12 +121,38 @@ function Vault({ wallet, account, connect }: { wallet?: Wallet; account?: ReactN
             cash can be withdrawn.
           </p>
         </>
-      ) : (
-        <LoadState label="the vault" error={error} retry={refresh} />
-      )}
-    </Workspace>
+      ) : loading}
+    </>
   );
 }
+
+function Earnings({ address, shares, value }: { address: string; shares: bigint; value: bigint }) {
+  const { data, error, refresh } = usePoll(async () => {
+    const [events, status] = await Promise.all([
+      vaultHistory(),
+      fetch("/api/indexer").then((r) => r.ok ? r.json() : null),
+    ]);
+    const complete = status?.startLedger === DEPLOYMENT.startLedger &&
+      status.indexedLedger >= status.startLedger && status.gaps?.length === 0;
+    return { events, complete };
+  }, 15000, [address, shares]);
+  if (!data || error) return <LoadState label="earnings" error={error} retry={refresh} />;
+  const totals = data.complete && positionTotals(data.events, address, shares, value);
+  if (!totals) return (
+    <p>We can’t verify your full deposit history yet. <Link to="/lend?view=activity">View recent transactions</Link></p>
+  );
+  return (
+    <>
+      <Line icon="down" label="Total deposited">{roundedUsd(totals.deposited)}</Line>
+      <Line icon="up" label="Total withdrawn">{roundedUsd(totals.withdrawn)}</Line>
+      <Line icon="earnings" label="Net earnings" hint="Position value plus withdrawals, less deposits">
+        {roundedUsd(totals.earnings)}
+      </Line>
+      <p>As shops repay, your share of the fees increases your position value. Losses reduce it.</p>
+    </>
+  );
+}
+
 function Position({ wallet, cash, update }: { wallet: Wallet; cash: bigint; update: () => Promise<void> }) {
   const {
     data: p,
@@ -139,6 +175,7 @@ function Position({ wallet, cash, update }: { wallet: Wallet; cash: bigint; upda
     [wallet.address],
   );
 
+  const [tab, setTab] = useState("Overview");
   const [modal, show] = useState<"deposit" | "withdraw" | "bridge" | "swap" | null>(null);
   const [busy, lock] = useState(false);
   if (!p) return <LoadState label="your balance" error={error} retry={refresh} />;
@@ -149,9 +186,10 @@ function Position({ wallet, cash, update }: { wallet: Wallet; cash: bigint; upda
     <>
       <div className="balance">
         <span>Your lending balance</span>
-        <strong>{nearestCent(p.value)}</strong>
-        <small>{usd(p.bal)} in your wallet</small>
+        <strong>{roundedUsd(p.value)}</strong>
+        <small title={exact(p.bal)}>Test USDC · {roundedUsd(p.bal)} in your wallet</small>
       </div>
+      {error && <p role="status">Showing the last known position. <button className="link" onClick={refresh}>Retry</button></p>}
       <div className="actions">
         <button className="primary" onClick={() => show("deposit")}>
           <Icon name="plus" />
@@ -170,6 +208,27 @@ function Position({ wallet, cash, update }: { wallet: Wallet; cash: bigint; upda
           </button>
         </div>
       )}
+      <div className="tabs">
+        {["Overview", "Earnings"].map((t) => (
+          <button key={t} aria-pressed={tab === t} onClick={() => setTab(t)}>{t}</button>
+        ))}
+      </div>
+      <section className="reveal" key={tab}>
+        {tab === "Earnings" ? <Earnings address={wallet.address} shares={p.shares} value={p.value} /> : (
+          <>
+            {p.shares === 0n && (
+              <p className="notice">Deposit test USDC to fund cash advances for shops. You’ll earn a share of the fees as they repay.</p>
+            )}
+            <Line icon="wallet" label="Available to withdraw" hint="Limited by cash in the vault">{roundedUsd(max)}</Line>
+            <Line icon="analytics" label="Your share of the vault">{percentage(p.shares, p.total)}</Line>
+            <Line icon="lend" label="Total in the vault"
+              hint={<Link className="link" to="/lend?view=businesses">Explore businesses</Link>}>
+              {roundedUsd(p.assets)}
+            </Line>
+            <p className="small">This testnet vault is unaudited. Unpaid advances can cause losses.</p>
+          </>
+        )}
+      </section>
       {modal === "bridge" && (
         <Dialog title="Transfer USDC" close={close} busy={busy}>
           <CrossChainDeposit wallet={wallet} onBusy={lock} onArrived={() => void refresh()} />
@@ -188,7 +247,7 @@ function Position({ wallet, cash, update }: { wallet: Wallet; cash: bigint; upda
                 <Faucet address={wallet.address} refresh={refresh} />
               )}
               <p>
-                Deposits fund merchant advances. Unpaid advances can cause losses and withdrawals depend on
+                Deposits fund advances for shops. Unpaid advances can cause losses and withdrawals depend on
                 available cash.
               </p>
             </>
@@ -209,7 +268,7 @@ function Position({ wallet, cash, update }: { wallet: Wallet; cash: bigint; upda
           action="Withdraw"
           summary={(amount) => (
             <>
-              <Line label="Left in the vault">{nearestCent(p.value > amount ? p.value - amount : 0n)}</Line>
+              <Line label="Left in the vault">{roundedUsd(p.value > amount ? p.value - amount : 0n)}</Line>
               <p>The money goes to your wallet. You can withdraw as long as the vault has cash available.</p>
             </>
           )}

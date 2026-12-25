@@ -9,6 +9,7 @@ import { Home } from "./pages/Home";
 import { Merchant } from "./pages/Merchant";
 import { ResetWallets } from "./pages/ResetWallets";
 
+import { Business, ChooseWorkspace } from "./pages/Business";
 import { SimpleHeader } from "./components/Workspace";
 import { Pay } from "./pages/Pay";
 import { Lend } from "./pages/Lend";
@@ -39,13 +40,16 @@ function App() {
       <Routes>
         <Route element={<AppLayout />}>
           <Route path="/reset" element={<ResetWallets />} />
-          <Route path="/merchant/*" element={<Merchant />} />
+          <Route element={<Business />}>
+            <Route path="/app" element={<ChooseWorkspace />} />
+            <Route path="/merchant/*" element={<Merchant />} />
+            <Route path="/lend" element={<Lend />} />
+          </Route>
           <Route path="/s/:slug" element={<Storefront />} />
           <Route path="/buy/:till/:key" element={<StoreCheckout />} />
           <Route path="/pay/:till/:order" element={<Pay />} />
           <Route path="/receipt/:till/:order" element={<Receipt />} />
           <Route path="/terminal/:till" element={<Terminal />} />
-          <Route path="/lend" element={<Lend />} />
         </Route>
         <Route
           path="*"

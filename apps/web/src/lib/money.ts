@@ -1,4 +1,5 @@
-import { DECIMALS } from "./config";
+/** USDC on Stellar uses seven decimal places. */
+const DECIMALS = 7;
 
 const SCALE = 10n ** BigInt(DECIMALS);
 
@@ -27,4 +28,12 @@ export const usd = (v: bigint | number | string) => `$${fromUnits(v)}`;
 
 export function shortAddr(a: string): string {
   return a.length > 12 ? `${a.slice(0, 4)}…${a.slice(-4)}` : a;
+}
+
+// A share redemption can leave a fraction of a cent. Round displayed balances
+// consistently in both workspaces, keeping the exact units for transaction limits.
+export function roundedUsd(units: bigint) {
+  const magnitude = units < 0n ? -units : units;
+  const halfCent = SCALE / 200n;
+  return (units <= -halfCent ? "−" : "") + usd(magnitude + halfCent);
 }

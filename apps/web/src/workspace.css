@@ -344,7 +344,7 @@ main.app {
     inset: 0 auto 0 0;
     flex-direction: column;
     align-items: stretch;
-    gap: 32px;
+    gap: 20px;
     padding: var(--page-top) 16px 24px;
     border-right: 1px solid var(--line);
     width: var(--rail);
@@ -927,6 +927,210 @@ main.app {
   }
   & .xchain .field:has(.select-control) {
     flex-basis: 208px;
+  }
+  & .workspace-intro {
+    text-align: center;
+    width: min(100%, 700px);
+  }
+  & .workspace-intro h1 {
+    font-size: clamp(30px, 3.6vw, 44px);
+  }
+  & .workspace-intro > p {
+    text-wrap: balance;
+    margin: 12px auto 32px;
+  }
+  & .workspace-options {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+  }
+  & .workspace-option {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 24px;
+    border-radius: 28px;
+    padding: 32px 24px 24px;
+    background: #f5f5f7;
+    text-decoration: none;
+    transition: background-color 0.2s, transform 0.32s var(--ease);
+  }
+  & .workspace-option img {
+    object-fit: contain;
+  }
+  & .workspace-option strong {
+    font-size: var(--section);
+    letter-spacing: -0.035em;
+  }
+  & .workspace-option small {
+    font-size: 15px;
+    text-wrap: balance;
+    margin-top: 6px;
+  }
+  & .workspace-option .pill {
+    margin-top: auto;
+    width: 100%;
+  }
+  & .workspace-option:hover {
+    background: #efedff;
+    transform: translateY(-2px);
+  }
+  & .switching {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  & .switching .workspace-option {
+    flex-direction: row;
+    gap: 14px;
+    padding: 16px;
+    border-radius: 20px;
+  }
+  & .switching .workspace-option img {
+    width: 52px;
+    height: 52px;
+  }
+  & .switching .workspace-option strong {
+    font-size: 17px;
+    letter-spacing: -0.02em;
+  }
+  & .switching .workspace-option small {
+    font-size: 14px;
+    margin-top: 2px;
+    text-wrap: pretty;
+  }
+  & .switching .workspace-option[aria-current] {
+    background: #eeecff;
+  }
+  & .switching .workspace-option[aria-current] svg {
+    color: #5748aa;
+  }
+  & .workspace-trigger {
+    font-size: 15px;
+    padding: 0 12px;
+    justify-content: flex-start;
+    flex-shrink: 0;
+    background: #eeecff;
+    border-radius: 16px;
+  }
+  & .workspace-trigger > svg:first-child {
+    color: #5748aa;
+  }
+  & .workspace-trigger > svg:last-child {
+    width: 16px;
+    margin-left: auto;
+  }
+  & .public-vault {
+    width: min(848px, 100% - 2 * var(--gutter));
+  }
+  & .connect {
+    margin-bottom: 28px;
+  }
+  & .merchants {
+    overflow-x: auto;
+  }
+  & .merchants th, & .merchants td {
+    white-space: nowrap;
+  }
+  & .merchants td:first-child {
+    white-space: normal;
+    min-width: 82px;
+  }
+  & .vault-event .spread {
+    flex-wrap: nowrap;
+  }
+  & .vault-event .spread a {
+    display: inline-flex;
+    gap: 6px;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    min-height: 44px;
+  }
+}
+@media (min-width: 801px) {
+  .app .store-manager .store-tabs {
+    display: none;
+  }
+  .app .store-manager .store-banner {
+    margin-bottom: 24px;
+  }
+}
+@media (max-width: 800px) {
+  .app {
+    & .workspace-trigger {
+      border-radius: 99px;
+      padding: 0 12px;
+      font-size: 14px;
+      gap: 6px;
+      min-height: 40px;
+    }
+    & .desktop-label, & .sidebar-end .network {
+      display: none;
+    }
+    & .sidebar-end {
+      margin-left: 6px;
+    }
+    & aside nav .narrow-only {
+      display: inline-grid;
+    }
+    & aside nav a[data-subview] {
+      color: var(--ink);
+      font-weight: 650;
+    }
+    & .simple-header .account > :is(span:nth-child(2), svg) {
+      display: none;
+    }
+    & .simple-header .account {
+      padding: 0;
+    }
+    & .vault-event .spread a {
+      width: 44px;
+      background: var(--bg);
+      border-radius: 50%;
+    }
+    & .vault-event .spread a span {
+      display: none;
+    }
+  }
+}
+@media (max-width: 620px) {
+  .app {
+    & .workspace-options {
+      grid-template-columns: 1fr;
+      gap: 14px;
+    }
+    & .workspace-option {
+      display: grid;
+      grid-template-columns: 72px 1fr;
+      text-align: left;
+      gap: 16px;
+      padding: 20px;
+      border-radius: 22px;
+    }
+    & .workspace-option img {
+      width: 72px;
+      height: 72px;
+    }
+    & .workspace-option small {
+      font-size: 14px;
+      text-wrap: pretty;
+    }
+    & .workspace-option .pill {
+      grid-column: 1 / -1;
+    }
+    & .switching .workspace-option {
+      display: flex;
+      padding: 14px;
+      gap: 12px;
+    }
+    & .workspace-intro > p {
+      margin-bottom: 24px;
+    }
+  }
+}
+@media (max-width: 360px) {
+  .app .workspace-trigger > svg:first-child {
+    display: none;
   }
 }
 body:has(.app dialog[open]) {

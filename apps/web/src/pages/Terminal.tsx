@@ -35,7 +35,7 @@ export function Terminal() {
   if (!ok)
     return (
       <div className="welcome center">
-        This pairing link isn't valid. Scan the code on the merchant's dashboard again.
+        This pairing link isn't valid. Scan the code on the seller’s dashboard again.
       </div>
     );
 

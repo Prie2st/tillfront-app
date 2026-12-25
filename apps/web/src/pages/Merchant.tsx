@@ -1,35 +1,25 @@
 import { ErrorPopup } from "../components/ErrorPopup";
-import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useOutletContext, useNavigate, useSearchParams } from "react-router-dom";
 import { Register } from "./Sale";
 import { MerchantStore } from "./MerchantStore";
-import { Workspace, Icon, Dialog, LoadState } from "../components/Workspace";
+import { Icon, Dialog, LoadState } from "../components/Workspace";
 import { Line, MoneyDialog, exact } from "../components/Actions";
 import { useEffect, useState } from "react";
 import { endSession, request, sessionFor, StoreError, waitingOrders, waitingCount, type Order } from "../lib/store";
 
-import { WalletGate } from "../components/WalletGate";
+import { tillHistory } from "../lib/tillinfo";
 import { ActionStatus, Progress, useAction, usePoll } from "../components/ui";
 import { capital, factory, send, till } from "../lib/contracts";
 import { tokenBalance } from "../lib/chain";
 import { DEPLOYMENT, EXPLORER_CONTRACT } from "../lib/config";
-import { fromUnits, shortAddr, usd } from "../lib/money";
+import { fromUnits, roundedUsd, shortAddr, usd } from "../lib/money";
 import type { Wallet } from "../lib/wallet";
 import { ActivityCard, ShopCard } from "../components/MerchantExtras";
 import { Local } from "../components/Local";
 import { savedCurrency } from "../lib/fx";
 
 export function Merchant() {
-  return (
-    <WalletGate role="merchant">
-      {(w, account) => (
-        <Workspace account={account}>
-          <MerchantHome wallet={w} />
-        </Workspace>
-      )}
-    </WalletGate>
-  );
-}
-function MerchantHome({ wallet }: { wallet: Wallet }) {
+  const wallet = useOutletContext<Wallet>();
   const [query] = useSearchParams();
   const { data, error, refresh } = usePoll(
     async () => ({ id: (await factory().till_of({ merchant: wallet.address })).result }),
@@ -193,6 +183,8 @@ function Dashboard({ wallet, tillId }: { wallet: Wallet; tillId: string }) {
           <div className="reveal" key={tab}>
             {tab === "Overview" ? (
               <>
+                <SalesToday tillId={tillId} />
+                <OrderQueue wallet={wallet} />
                 <Line icon="till" label="Available in your till" hint="Ready to withdraw">
                   {usd(s.idle)}
                 </Line>
@@ -207,19 +199,16 @@ function Dashboard({ wallet, tillId }: { wallet: Wallet; tillId: string }) {
                 >
                   {usd(s.invested)}
                 </Line>
-                <Line
-                  icon="receipt"
-                  label="Recent sales"
-                  hint={s.activePeriods + " of " + cfg.window_periods + " sales periods active"}
-                >
-                  {usd(s.sales)}
+                <Line icon="advance" label={s.advance ? "Left to repay" : "Available advance"}
+                  hint={<Link className="link" to="/merchant?view=advance">{s.advance ? "View repayment" : "Check eligibility"}</Link>}>
+                  {usd(s.advance ? s.owed : s.limit)}
                 </Line>
                 <Line
                   icon="wallet"
                   label="Your wallet"
                   hint={"Separate from your till · " + shortAddr(wallet.address)}
                 >
-                  {usd(s.wallet)}
+                  <span title={exact(s.wallet)}>{roundedUsd(s.wallet)}</span>
                 </Line>
               </>
             ) : tab === "Earnings" ? (
@@ -293,6 +282,37 @@ function Dashboard({ wallet, tillId }: { wallet: Wallet; tillId: string }) {
         </Dialog>
       )}
     </>
+  );
+}
+
+function SalesToday({ tillId }: { tillId: string }) {
+  const { data, error, refresh } = usePoll(async () => {
+    const events = await tillHistory(tillId);
+    const start = new Date().setHours(0, 0, 0, 0);
+    let total = 0n;
+    for (const e of events) {
+      if (e.time.getTime() < start) continue;
+      if (e.kind === "paid") total += e.amount + e.tip;
+      if (e.kind === "received") total += e.amount;
+      if (e.kind === "refunded") total -= e.amount;
+    }
+    return total;
+  }, 30_000, [tillId]);
+  return (
+    <Line icon="receipt" label="Today’s sales" hint="Includes tips, less refunds issued today">
+      {error ? <button className="link" onClick={refresh}>Retry</button> : data === null ? "…" : usd(data)}
+    </Line>
+  );
+}
+
+function OrderQueue({ wallet }: { wallet: Wallet }) {
+  const waiting = waitingCount.use();
+  if (!sessionFor(wallet)) return null;
+  return (
+    <Line icon="orders" label="Orders to prepare"
+      hint={<Link className="link" to="/merchant?view=store&tab=Orders">View orders</Link>}>
+      {waiting}
+    </Line>
   );
 }
 

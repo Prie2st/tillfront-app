@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useId, useRef, useState, type ComponentProp
 import { Link, useLocation } from "react-router-dom";
 import { fromUnits } from "../lib/money";
 import { waitingCount } from "../lib/store";
+import { destinations, lenderView, type WorkspaceName } from "../lib/workspaces";
 import { Icon } from "./Icon";
 
 export { Icon };
@@ -34,52 +35,116 @@ function Network() {
   );
 }
 
-export function SimpleHeader({ switchRole = false }: { switchRole?: boolean }) {
+export function SimpleHeader({ children }: { children?: ReactNode }) {
   return (
     <header className="simple-header">
       <Brand />
       <Network />
-      {switchRole && (
-        <Link className="pill" to="/lend">
-          Lend <Icon name="up" />
-        </Link>
-      )}
+      {children}
     </header>
   );
 }
 
-const sections = [
+const roles = [
+  { name: "seller", title: "Seller", image: "advance-register", action: "Run a business",
+    description: "Sell online or in person, manage orders and get cash advances." },
+  { name: "lender", title: "Lender", image: "lender-shop", action: "Fund businesses",
+    description: "Pool funds with other lenders and share fees as shops repay." },
+] as const;
+
+export function WorkspaceOptions({ current, close }: { current?: WorkspaceName; close?: () => void }) {
+  return (
+    <div className={current ? "workspace-options switching" : "workspace-options"}>
+      {roles.map(({ name, title, image, action, description }) => (
+        <Link
+          key={name}
+          to={destinations[name]}
+          replace={!current}
+          onClick={(event) => {
+            if (name === current) event.preventDefault();
+            close?.();
+          }}
+          aria-current={name === current ? "true" : undefined}
+          className="workspace-option"
+        >
+          <img src={"/landing/" + image + ".webp"} width="112" height="112" alt="" />
+          <span>
+            <strong>{current ? title + " workspace" : action}</strong>
+            <small>{description}</small>
+          </span>
+          {current ? <Icon name={name === current ? "check" : "next"} /> : (
+            <span className="pill primary">Continue as {name} <Icon name="arrow" /></span>
+          )}
+        </Link>
+      ))}
+    </div>
+  );
+}
+
+const sellerSections = [
   ["/merchant", "home", "My till"],
   ["/merchant?view=store", "shop", "Store"],
+  ["/merchant?view=store&tab=Orders", "orders", "Orders"],
+  ["/merchant?view=store&tab=Analytics", "analytics", "Analytics"],
   ["/merchant?view=activity", "activity", "Activity"],
   ["/merchant?view=advance", "advance", "Advances"],
   ["/merchant?view=shop", "settings", "Settings"],
-  ["/lend", "lend", "Lend"],
 ] as const;
 
-export function Workspace({ children, account }: { children: ReactNode; account?: ReactNode }) {
-  const { pathname, search } = useLocation();
-  const view = new URLSearchParams(search).get("view");
+const lenderSections = [
+  ["/lend", "home", "Portfolio"],
+  ["/lend?view=vault", "lend", "Vault"],
+  ["/lend?view=businesses", "shop", "Businesses"],
+  ["/lend?view=activity", "activity", "Activity"],
+] as const;
+
+export function Workspace({ children, account, current }: {
+  children: ReactNode;
+  account: ReactNode;
+  current: WorkspaceName;
+}) {
+  const { search } = useLocation();
+  const params = new URLSearchParams(search);
+  const view = params.get("view");
+  const tab = params.get("tab");
   const waiting = waitingCount.use();
-  const active =
-    pathname === "/lend" ? "lend" : (sections.find(([href]) => href === "/merchant?view=" + view)?.[1] ?? "home");
+  const [switching, setSwitching] = useState(false);
+  const seller = current === "seller";
+  const sections = seller ? sellerSections : lenderSections;
+  const active = seller
+    ? (view === "store" && (tab === "Orders" || tab === "Analytics")
+        ? "/merchant?view=store&tab=" + tab
+        : sellerSections.find(([url]) => url === "/merchant?view=" + view)?.[0] ?? "/merchant")
+    : lenderView(view) === "portfolio" ? "/lend" : "/lend?view=" + view;
+  const title = seller ? "Seller" : "Lender";
   return (
     <div className="workspace">
       <aside>
         <Brand />
-        <nav aria-label="Workspace">
+        <button
+          className="workspace-trigger"
+          onClick={() => setSwitching(true)}
+          aria-label={"Switch workspace, currently " + title}
+          aria-haspopup="dialog"
+          aria-expanded={switching}
+        >
+          <Icon name={seller ? "shop" : "lend"} />
+          <span>{title}<span className="desktop-label"> workspace</span></span>
+          <Icon name="chevronDown" />
+        </button>
+        <nav aria-label={title + " workspace"}>
           {sections.map(([url, icon, label]) => (
             <Link
               key={icon}
               to={url}
-              // Phones reach these two from the account button.
-              className={icon === "settings" || icon === "lend" ? "wide-only" : undefined}
-              aria-current={active === icon ? "page" : undefined}
+              className={seller && ["settings", "orders", "analytics"].includes(icon) ? "wide-only" : undefined}
+              aria-current={active === url ? "page" : undefined}
+              data-subview={seller && icon === "shop" && view === "store" ? true : undefined}
             >
               <Icon name={icon} />
               {label}
-              {icon === "shop" && waiting > 0 && (
-                <span className="badge" role="img" aria-label={waiting + " to prepare"}>
+              {seller && (icon === "orders" || icon === "shop") && waiting > 0 && (
+                <span className={"badge" + (icon === "shop" ? " narrow-only" : "")} role="img" aria-label={waiting + " to prepare"}>
                   {waiting}
                 </span>
               )}
@@ -92,6 +157,12 @@ export function Workspace({ children, account }: { children: ReactNode; account?
         </div>
       </aside>
       <div className="canvas">{children}</div>
+      {switching && (
+        <Dialog title="Switch workspace" close={() => setSwitching(false)}>
+          <p>Your wallet stays connected in both workspaces.</p>
+          <WorkspaceOptions current={current} close={() => setSwitching(false)} />
+        </Dialog>
+      )}
     </div>
   );
 }

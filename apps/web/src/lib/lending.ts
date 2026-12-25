@@ -1,0 +1,40 @@
+export interface VaultEvent {
+  ledger: number;
+  time: string;
+  tx: string;
+  kind: string;
+  data: Record<string, string | number | null>;
+}
+
+export const historyLimit = 200;
+
+export async function vaultHistory(): Promise<VaultEvent[]> {
+  const response = await fetch("/api/capital/events?limit=" + historyLimit);
+  if (!response.ok) throw Error("Vault activity is unavailable.");
+  return (await response.json()).events;
+}
+
+export const personalEvents = (events: VaultEvent[], address: string) =>
+  events.filter((e) => e.data.lp === address && (e.kind === "deposit" || e.kind === "withdraw"));
+
+// The history endpoint is bounded. Do not infer gains from an incomplete
+// cost basis, or while the index is catching up to the contract balance.
+export function positionTotals(events: VaultEvent[], address: string, shares: bigint, value: bigint) {
+  if (events.length >= historyLimit) return null;
+  let deposited = 0n, withdrawn = 0n, recorded = 0n;
+  for (const { kind, data } of personalEvents(events, address)) {
+    if (data.amount == null || data.shares == null) return null;
+    const amount = BigInt(data.amount);
+    if (kind === "deposit") deposited += amount;
+    else withdrawn += amount;
+    recorded += (kind === "deposit" ? 1n : -1n) * BigInt(data.shares);
+  }
+  if (recorded !== shares) return null;
+  return { deposited, withdrawn, earnings: value + withdrawn - deposited };
+}
+
+export function percentage(part: bigint, total: bigint) {
+  if (total === 0n) return "0.00%";
+  const result = Number((part * 10000n) / total) / 100;
+  return result === 0 && part > 0n ? "<0.01%" : result.toFixed(2) + "%";
+}

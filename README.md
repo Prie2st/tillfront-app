@@ -42,7 +42,9 @@ To try this yourself, open the [merchant dashboard](https://stellarhacks-six.ver
 
 ### Follow the money
 
-Open the [lending vault](https://stellarhacks-six.vercel.app/lend) and inspect **Merchants** and **Activity**. Lenders deposit test USDC for shares in the vault. The vault funds advances and collects fees as shops repay. [See the vault screenshot](docs/screenshots/vault.png).
+Choose **Seller workspace → Lender workspace** above the navigation to keep the same wallet. Under **Portfolio**, try a deposit and inspect **Earnings**. **Activity** separates your transactions from the vault’s activity.
+
+You can also open the [lending vault](https://stellarhacks-six.vercel.app/lend) and inspect **Businesses** and **Activity** without connecting a wallet. Lenders deposit test USDC for shares in the vault. The vault funds advances and collects fees as shops repay. [See the vault screenshot](docs/screenshots/vault.png).
 
 On the [live deployment](deployments/testnet.json), a shop needs sales in at least two of the last four hourly periods to qualify. An eligible shop can draw up to half its recent sales, subject to available cash and a 5,000 USDC cap.
 

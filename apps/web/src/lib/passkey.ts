@@ -97,7 +97,7 @@ export async function createPasskeyWallet(role: Role, remember: boolean, onSaved
   try {
     const k = new SmartAccountKit(kitConfig(storage, webauthn));
     if (onSaved) k.events.once("credentialCreated", onSaved);
-    const r = await k.createWallet("Tillfront", `Tillfront ${role}`, { autoSubmit: true });
+    const r = await k.createWallet("Tillfront", role === "customer" ? "Tillfront customer" : "Tillfront business", { autoSubmit: true });
     if (!r.submitResult?.success) {
       throw new Error(r.submitResult?.error?.message ?? "Could not create the wallet");
     }

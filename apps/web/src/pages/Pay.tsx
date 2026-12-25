@@ -40,7 +40,7 @@ export function Pay({
     return (
       <div className="welcome center">
         <h1>Payment link not valid</h1>
-        <p className="muted">Ask the merchant to show the QR code again.</p>
+        <p className="muted">Ask the seller to show the QR code again.</p>
       </div>
     );
   }
@@ -55,7 +55,7 @@ export function Pay({
               <b>{info.name}</b>
             ) : (
               <>
-                merchant till {tillId.slice(0, 4)}…{tillId.slice(-4)}
+                seller’s till {tillId.slice(0, 4)}…{tillId.slice(-4)}
               </>
             )}
           </p>
@@ -146,7 +146,7 @@ function PayWith({
         <h1>{mine ? "Payment complete" : "Already paid"}</h1>
         <div className="number">{exact(payment.amount + payment.tip)}</div>
         <p>
-          Paid to {shop || "the merchant"}
+          Paid to {shop || "the seller"}
           {payment.tip > 0n ? " including a " + exact(payment.tip) + " tip" : ""}.
         </p>
         <Link className="primary pill" to={receipt}>

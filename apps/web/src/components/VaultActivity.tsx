@@ -1,16 +1,11 @@
+import { useState } from "react";
 import { Icon, LoadState } from "./Workspace";
 import { usePoll } from "./ui";
 import { EXPLORER_CONTRACT, EXPLORER_TX } from "../lib/config";
-import { shortAddr, usd } from "../lib/money";
+import { shortAddr, roundedUsd, usd } from "../lib/money";
 import { tillInfo } from "../lib/tillinfo";
+import { personalEvents, vaultHistory, type VaultEvent } from "../lib/lending";
 
-interface VaultEvent {
-  ledger: number;
-  time: string;
-  tx: string;
-  kind: string;
-  data: Record<string, string | number | null>;
-}
 interface TillRow {
   till: string;
   merchant: string;
@@ -20,37 +15,61 @@ interface TillRow {
   orders: number;
 }
 
-/**
- * What lenders fund, from the indexer: every merchant till with its sales, and
- * the vault's latest advances, repayments, deposits and withdrawals. Hidden if
- * the API/indexer isn't running.
- */
-export function VaultActivity({ merchants }: { merchants: boolean }) {
+export function VaultActivity({ address }: { address?: string }) {
+  const [mine, setMine] = useState(!!address);
+  const { data, error, refresh } = usePoll(vaultHistory, 15000, []);
+  if (!data) return <LoadState label="vault history" error={error} retry={refresh} />;
+  const events = mine && address ? personalEvents(data, address) : data;
+  return (
+    <>
+      {address && (
+        <div className="tabs">
+          <button aria-pressed={mine} onClick={() => setMine(true)}>My transactions</button>
+          <button aria-pressed={!mine} onClick={() => setMine(false)}>Vault activity</button>
+        </div>
+      )}
+      {error && <button className="link" onClick={refresh}>Couldn’t refresh. Retry</button>}
+      {events.length === 0 ? (
+        <p className="muted">{mine ? "No recent deposits or withdrawals for this wallet." : "No vault activity yet."}</p>
+      ) : (
+        <ul className="activity">
+          {events.map((e, index) => (
+            <li className="vault-event" key={e.tx + index}>
+              <div className="spread">
+                <span>
+                  {mine ? (e.kind === "deposit" ? "Deposited " : "Withdrew ") + roundedUsd(BigInt(String(e.data.amount))) : describe(e)}
+                  <small>{new Date(e.time).toLocaleString(undefined, { dateStyle: "short", timeStyle: "short" })}</small>
+                </span>
+                <a className="small" aria-label="View transaction" href={EXPLORER_TX + e.tx} target="_blank" rel="noreferrer">
+                  <span>View transaction</span><Icon name="up" />
+                </a>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
+  );
+}
+
+export function Businesses() {
   const { data, error, refresh } = usePoll(
     async () => {
-      const [ev, ti] = await Promise.all([
-        fetch("/api/capital/events?limit=15").then((r) => (r.ok ? r.json() : null)),
-        fetch("/api/tills").then((r) => (r.ok ? r.json() : null)),
-      ]);
-      if (!ev || !ti) throw Error("History is unavailable right now.");
-      const tills = ti.tills as TillRow[];
-      const names = await Promise.all(
-        tills.map((t) =>
-          tillInfo(t.till)
-            .then((i) => i.name)
-            .catch(() => null),
-        ),
-      );
-      return { events: ev.events as VaultEvent[], tills: tills.map((t, i) => ({ ...t, name: names[i] })) };
+      const response = await fetch("/api/tills");
+      if (!response.ok) throw Error("Businesses are unavailable.");
+      const tills: TillRow[] = (await response.json()).tills;
+      return Promise.all(tills.map(async (t) => ({
+        ...t, name: await tillInfo(t.till).then((i) => i.name).catch(() => null),
+      })));
     },
-    15000,
+    30000,
     [],
   );
-  if (!data) return <LoadState label="vault history" error={error} retry={refresh} />;
-
-  return merchants ? (
+  if (!data) return <LoadState label="businesses" error={error} retry={refresh} />;
+  return (
     <div className="merchants">
-      {data.tills.length === 0 && <p>No merchant tills yet.</p>}
+      <p>All shops registered with Tillfront, including those without an advance. Your deposit funds the shared vault.</p>
+      {data.length === 0 && <p>No shops yet.</p>}
       <table className="table">
         <thead>
           <tr>
@@ -61,7 +80,7 @@ export function VaultActivity({ merchants }: { merchants: boolean }) {
           </tr>
         </thead>
         <tbody>
-          {data.tills.map((t) => (
+          {data.map((t) => (
             <tr key={t.till}>
               <td>
                 <a title={t.till} href={EXPLORER_CONTRACT + t.till} target="_blank" rel="noreferrer">
@@ -75,32 +94,7 @@ export function VaultActivity({ merchants }: { merchants: boolean }) {
           ))}
         </tbody>
       </table>
-      <p className="muted small">Every till opened through the factory, with all-time sales recorded on-chain.</p>
-    </div>
-  ) : (
-    <div>
-      {data.events.length === 0 ? (
-        <p className="muted">Nothing yet.</p>
-      ) : (
-        <ul className="activity">
-          {data.events.map((e) => (
-            <li className="vault-event" key={e.tx + e.kind + e.ledger}>
-              <div className="spread">
-                <span>
-                  {describe(e)}
-                  <br />
-                  <span className="muted small">
-                    {new Date(e.time).toLocaleString(undefined, { dateStyle: "short", timeStyle: "short" })}
-                  </span>
-                </span>
-                <a className="small" href={EXPLORER_TX + e.tx} target="_blank" rel="noreferrer">
-                  View transaction <Icon name="up" />
-                </a>
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
+      <p className="muted small">All-time sales and refunds in test USDC.</p>
     </div>
   );
 }
@@ -112,15 +106,15 @@ function describe(e: VaultEvent): string {
     case "advance":
       return `Advance of ${usd(String(d.principal))} to till ${till} (fee ${usd(String(d.fee))})`;
     case "repayment":
-      return `Till ${till} repaid ${usd(String(d.amount))} automatically · ${usd(String(d.remaining))} to go`;
+      return `Till ${till} repaid ${roundedUsd(BigInt(String(d.amount)))} · ${usd(String(d.remaining))} to go`;
     case "repaid_in_full":
       return `Till ${till} repaid its advance in full`;
     case "written_off":
       return `Advance to till ${till} written off (${usd(String(d.principal_lost))} lost)`;
     case "deposit":
-      return `Lender ${shortAddr(String(d.lp))} deposited ${usd(String(d.amount))}`;
+      return `Lender ${shortAddr(String(d.lp))} deposited ${roundedUsd(BigInt(String(d.amount)))}`;
     case "withdraw":
-      return `Lender ${shortAddr(String(d.lp))} withdrew ${usd(String(d.amount))}`;
+      return `Lender ${shortAddr(String(d.lp))} withdrew ${roundedUsd(BigInt(String(d.amount)))}`;
     default:
       return e.kind;
   }

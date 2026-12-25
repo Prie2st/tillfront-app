@@ -1,8 +1,8 @@
 // Two ways to sign:
 //  * a browser wallet (Varial/Freighter, LOBSTR, xBull, ...) via Stellar Wallets Kit,
 //  * a "demo wallet": a throwaway TESTNET key kept in this browser's localStorage,
-//    so anyone can try the full flow without installing anything. One per role,
-//    so a single browser can act as merchant, customer and lender.
+//    so anyone can try the full flow without installing anything. Customers have a
+//    separate wallet. Both business workspaces share one active storage slot.
 import { Keypair, TransactionBuilder, type contract } from "@stellar/stellar-sdk";
 import { StellarWalletsKit, Networks } from "@creit.tech/stellar-wallets-kit";
 import { defaultModules } from "@creit.tech/stellar-wallets-kit/modules/utils";

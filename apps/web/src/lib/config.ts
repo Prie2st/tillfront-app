@@ -39,6 +39,3 @@ export const DEPLOYMENT = deployment as {
     max_advance: string;
   };
 };
-
-/** Token decimals (USDC on Stellar uses 7). */
-export const DECIMALS = 7;
