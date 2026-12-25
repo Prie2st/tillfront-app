@@ -1,4 +1,4 @@
-// Tillfront keeper.
+// Mallow keeper.
 //
 // Every INTERVAL_SECS, for every till the factory has created:
 //   1. If tokens were sent straight to the till (wallet transfer, per-order

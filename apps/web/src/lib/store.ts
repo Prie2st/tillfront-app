@@ -159,7 +159,7 @@ export async function authorize(wallet: Wallet, till: string) {
       networkPassphrase: Networks.TESTNET,
       timebounds: { minTime: 0, maxTime: 0 },
     })
-      .addOperation(Operation.manageData({ name: "Tillfront store login", value: nonce }))
+      .addOperation(Operation.manageData({ name: "Mallow store login", value: nonce }))
       .build();
     signature = (await wallet.signTransaction(tx.toXDR(), { address, networkPassphrase: Networks.TESTNET }))
       .signedTxXdr;

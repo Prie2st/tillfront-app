@@ -1,10 +1,12 @@
-# Tillfront
+<img src="docs/logo.svg" alt="" width="72">
 
-**Tillfront turns a shop’s sales history into working capital on Stellar.**
+# Mallow
+
+**Mallow turns a shop’s sales history into working capital on Stellar.**
 
 A café can share its storefront, take payments at the counter and accept online orders through the same till. When the café needs to restock, it can borrow against recent sales. The till repays the advance a little at a time as customers pay.
 
-**[Order from Orbit Café](https://stellarhacks-six.vercel.app/s/orbit-cafe)** · [Open a merchant till](https://stellarhacks-six.vercel.app/merchant) · [Explore the lending vault](https://stellarhacks-six.vercel.app/lend) · [Visit Tillfront](https://stellarhacks-six.vercel.app)
+**[Order from Orbit Café](https://stellarhacks-six.vercel.app/s/orbit-cafe)** · [Open a merchant till](https://stellarhacks-six.vercel.app/merchant) · [Explore the lending vault](https://stellarhacks-six.vercel.app/lend) · [Visit Mallow](https://stellarhacks-six.vercel.app)
 
 Built for [Stellar Hacks: Full Orbit](https://dorahacks.io/hackathon/stellar-hacks-full-orbit/detail). **Stellar testnet only.** The demo uses free test USDC. No real charges or physical pickup.
 
@@ -23,7 +25,7 @@ Built for [Stellar Hacks: Full Orbit](https://dorahacks.io/hackathon/stellar-hac
 | --- | --- | --- |
 | ![Two products totaling $6.00](docs/screenshots/cart.png) | ![Paid order with a $0.60 tip](docs/screenshots/paid.png) | ![Receipt with the Stellar transaction link](docs/screenshots/receipt.png) |
 
-**Want to try a passkey?** In a fresh browser, choose **Continue with passkey** at checkout. Your device approves the payment and Tillfront covers the network fee.
+**Want to try a passkey?** In a fresh browser, choose **Continue with passkey** at checkout. Your device approves the payment and Mallow covers the network fee.
 
 **Short on time?** Compare [receipt #075359](https://stellarhacks-six.vercel.app/receipt/CDXYHQHOXNGENKPCGXL2FLFCPSRBXQXO2AKPGESZ2GMHZW4PXZZGRAGF/1033368970075359) with its [Stellar transaction](https://stellar.expert/explorer/testnet/tx/3d6c21ea58f7515c134ef7921be0a655193c3ea423179455b77d86744a2e6877) and [the café’s till contract](https://stellar.expert/explorer/testnet/contract/CDXYHQHOXNGENKPCGXL2FLFCPSRBXQXO2AKPGESZ2GMHZW4PXZZGRAGF). These screenshots follow that same order. Your purchase will have its own number.
 

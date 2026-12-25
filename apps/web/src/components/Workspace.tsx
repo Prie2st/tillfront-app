@@ -21,7 +21,7 @@ function Brand() {
   return (
     <Link to="/" className="tf-brand">
       <img src="/mark.svg" alt="" />
-      Tillfront
+      Mallow
     </Link>
   );
 }

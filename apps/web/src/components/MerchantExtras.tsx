@@ -187,7 +187,7 @@ export function ActivityCard({
             disabled={!data.events.length}
             onClick={() =>
               download(
-                "tillfront-" + tillId.slice(0, 6) + "-" + new Date().toISOString().slice(0, 10) + ".csv",
+                "mallow-" + tillId.slice(0, 6) + "-" + new Date().toISOString().slice(0, 10) + ".csv",
                 historyCsv(tillId, data.events),
               )
             }

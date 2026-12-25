@@ -68,7 +68,7 @@ export function Businesses() {
   if (!data) return <LoadState label="businesses" error={error} retry={refresh} />;
   return (
     <div className="merchants">
-      <p>All shops registered with Tillfront, including those without an advance. Your deposit funds the shared vault.</p>
+      <p>All shops registered with Mallow, including those without an advance. Your deposit funds the shared vault.</p>
       {data.length === 0 && <p>No shops yet.</p>}
       <table className="table">
         <thead>

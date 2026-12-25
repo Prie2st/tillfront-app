@@ -27,7 +27,7 @@ function Phone({ step }: { step: number }) {
           {step === 0 && <>
             <span>Order #018</span>
             <b>$8.50</b>
-            <div className="tf-qr"><QRCodeSVG value="Tillfront demo · Corner Café · $8.50" size={180} /></div>
+            <div className="tf-qr"><QRCodeSVG value="Mallow demo · Corner Café · $8.50" size={180} /></div>
             <span>Scan to pay</span>
             <div className="tf-paid"><i>✓</i> Payment received</div>
           </>}
@@ -106,7 +106,7 @@ export function TillTour({ paused }: { paused: boolean }) {
   }
 
   return (
-    <section className="tf-tour" id="how" ref={tour} aria-label="How Tillfront works">
+    <section className="tf-tour" id="how" ref={tour} aria-label="How Mallow works">
       <div className="tf-stage tf-width">
         <div className="tf-steps">
           {steps.map(({ title, copy }, index) => (
@@ -143,13 +143,13 @@ export function Demo({ paused, close }: { paused: boolean; close: () => void }) 
   }, [playing, step]);
 
   return (
-    <dialog ref={dialog} aria-label="Tillfront demo" className="tf-demo" onCancel={close}
+    <dialog ref={dialog} aria-label="Mallow demo" className="tf-demo" onCancel={close}
       onClick={(e) => { if (e.target === dialog.current) close(); }}>
       <div>
         <button className="tf-close" onClick={close} aria-label="Close demo">×</button>
         <Phone step={step} />
         <div className="tf-caption" aria-live="polite">
-          <div className="tf-label">Tillfront demo · 0{step + 1} / 03</div>
+          <div className="tf-label">Mallow demo · 0{step + 1} / 03</div>
           <h2>{steps[step].title}</h2>
           <p>{steps[step].copy}</p>
           <div className="tf-controls">

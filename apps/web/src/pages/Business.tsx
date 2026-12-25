@@ -52,7 +52,7 @@ export function ChooseWorkspace() {
   return (
     <div className="entry">
       <section className="workspace-intro reveal">
-        <h1>How will you use Tillfront?</h1>
+        <h1>How will you use Mallow?</h1>
         <p>Choose where to start. You can switch anytime with the same wallet.</p>
         <WorkspaceOptions />
       </section>

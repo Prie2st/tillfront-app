@@ -59,7 +59,7 @@ export function Terminal() {
       <Register tillId={tillId} />
       <p className="muted small" style={{ textAlign: "center" }}>
         This phone can take payments for the shop. It holds no keys and can't move money.{" "}
-        <Link to="/">About Tillfront</Link>
+        <Link to="/">About Mallow</Link>
       </p>
     </section>
   );

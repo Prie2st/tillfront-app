@@ -275,7 +275,7 @@ function Browse({ shop, stale, refresh }: { shop: Shop; stale: boolean; refresh:
       <footer className="shop-footer">
         <Link to="/">
           <img src="/mark.svg" alt="" width="20" height="20" />
-          Powered by Tillfront
+          Powered by Mallow
         </Link>
       </footer>
       {count > 0 && (

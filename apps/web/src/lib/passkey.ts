@@ -41,7 +41,7 @@ function kitConfig(storage: import("smart-account-kit").StorageAdapter, webauthn
     relayerUrl: `${window.location.origin}/api/relay`,
     storage,
     sessionExpiryMs: 30 * 24 * 60 * 60 * 1000,
-    rpName: "Tillfront",
+    rpName: "Mallow",
   };
 }
 
@@ -62,7 +62,7 @@ function toWallet(k: Kit, contractId: string, storage: import("./passkeySession"
   return {
     kind: "passkey",
     address: contractId,
-    // New Tillfront wallets use the kit's initial context rule for token calls.
+    // New Mallow wallets use the kit's initial context rule for token calls.
     signStoreAuth: (entry) => k.signAuthEntry(entry, { contextRuleIds: [0] }),
     disconnect: () => k.disconnect().finally(() => storage.close()),
     signTransaction: async () => {
@@ -97,7 +97,7 @@ export async function createPasskeyWallet(role: Role, remember: boolean, onSaved
   try {
     const k = new SmartAccountKit(kitConfig(storage, webauthn));
     if (onSaved) k.events.once("credentialCreated", onSaved);
-    const r = await k.createWallet("Tillfront", role === "customer" ? "Tillfront customer" : "Tillfront business", { autoSubmit: true });
+    const r = await k.createWallet("Mallow", role === "customer" ? "Mallow customer" : "Mallow business", { autoSubmit: true });
     if (!r.submitResult?.success) {
       throw new Error(r.submitResult?.error?.message ?? "Could not create the wallet");
     }

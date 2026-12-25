@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Deploys Tillfront to a Stellar network and writes deployments/<network>.json.
+# Deploys Mallow to a Stellar network and writes deployments/<network>.json.
 #
 # Usage:
 #   YIELD=blend ./scripts/deploy.sh   # use the real Blend testnet pool and its USDC

@@ -267,7 +267,7 @@ export function WalletGate({
             {alternate}
             <details className="small">
               <summary>Which option should I use?</summary>
-              <p>A wallet holds your test balance. Choose the demo to try Tillfront, or use a passkey to sign in with your device.</p>
+              <p>A wallet holds your test balance. Choose the demo to try Mallow, or use a passkey to sign in with your device.</p>
               <p>Use Freighter, LOBSTR, xBull or another Stellar wallet set to Testnet.</p>
             </details>
           </>
@@ -276,7 +276,7 @@ export function WalletGate({
             <p className="muted">
               Sign in with Face ID, a fingerprint or Windows Hello. {services?.sponsor === false
                 ? "Passkey payments are unavailable here. Choose the demo or a browser wallet to make payments."
-                : "Tillfront covers the network fee for passkey payments."}
+                : "Mallow covers the network fee for passkey payments."}
             </p>
             <label className="remember-wallet">
               <input
@@ -341,7 +341,7 @@ export function WalletGate({
         <div className="entry">
           <div className="login">
             <img src="/till-wallet.svg" alt="" width="164" height="134" />
-            <h1>{selling ? "Start selling" : "Welcome to Tillfront"}</h1>
+            <h1>{selling ? "Start selling" : "Welcome to Mallow"}</h1>
             <p>{selling
               ? "Take payments in person or online with test dollars (USDC). No real money moves."
               : "Use one wallet to run a shop or fund other businesses. You’ll choose a workspace next."}</p>

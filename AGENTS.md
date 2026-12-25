@@ -1,5 +1,7 @@
 # AGENTS.md
 
+Mallow was called Tillfront until December 2026. Package names, database tables, browser storage keys, contract crates and the repository keep the old name on purpose: renaming them would lose saved wallets and store data.
+
 ## Start the demo
 
 ```bash

@@ -285,7 +285,7 @@ function PayWith({
         !short && (
           <small className="center">
             {fromBridged ? "Paying with USDC from another network. " : ""}
-            {wallet.kind === "passkey" ? "Tillfront covers the network fee." : "Test payment only · No card fees"}
+            {wallet.kind === "passkey" ? "Mallow covers the network fee." : "Test payment only · No card fees"}
           </small>
         )
       )}

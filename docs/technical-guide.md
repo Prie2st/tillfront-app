@@ -1,4 +1,4 @@
-# Tillfront technical guide
+# Mallow technical guide
 
 [Judge walkthrough](../README.md#walkthrough-for-judges) · [Architecture](../README.md#architecture) · [Testnet contracts](#on-testnet) · [Local setup](#how-to-run) · [Limitations](#honest-notes)
 
@@ -42,7 +42,7 @@ All contracts are Rust / Soroban SDK 30, in [`contracts/`](../contracts).
 
 Merchants, customers and lenders can all sign in with a **passkey**. [Smart Account Kit](https://github.com/kalepail/smart-account-kit) creates a smart-account wallet (a contract account) whose signer is the passkey, so there is no seed phrase. A contract account can't pay network fees, so the app sends its signed calls to our relayer ([`apps/server/src/relay.ts`](../apps/server/src/relay.ts)), which wraps them in a transaction paid by a sponsor account.
 
-With **Remember this browser for 30 days** checked, Tillfront reopens the wallet in the same browser profile after verifying it on Stellar. Each successful restore renews the 30-day session for that wallet. Transactions still require passkey approval. Uncheck this option on shared computers, use **Disconnect wallet** to end a session, or visit `/reset` to clear all saved wallets in this browser.
+With **Remember this browser for 30 days** checked, Mallow reopens the wallet in the same browser profile after verifying it on Stellar. Each successful restore renews the 30-day session for that wallet. Transactions still require passkey approval. Uncheck this option on shared computers, use **Disconnect wallet** to end a session, or visit `/reset` to clear all saved wallets in this browser.
 
 The relayer only sponsors calls to this deployment's contracts (token, vault, factory, tills checked by their on-chain code hash, the testnet USDC swap and Circle's CCTP forwarder) and the creation of smart-account wallets; anything else is refused. It is rate-limited per IP.
 
@@ -164,7 +164,7 @@ Needs only **Node.js 22.13+** (no Rust, no Stellar CLI, no wallet). It:
 
 Open `/app`, choose **Try the demo** or a passkey, then pick **Seller** or **Lender**. Use the workspace switcher to move between them with the same wallet. The app remembers your last workspace. If you used two different wallets before this update, open the wallet menu to access the other saved wallet. Checkout keeps a separate customer session.
 
-Open `/merchant` directly to create a till, ring up a sale and pay from the QR screen. Open `/lend` to explore the pool or manage your position. Earnings are shown only when the available vault history covers the deployment and reconciles to your current shares. The activity endpoint returns at most 200 events. At that limit, Tillfront withholds the earnings total because earlier deposits might be missing.
+Open `/merchant` directly to create a till, ring up a sale and pay from the QR screen. Open `/lend` to explore the pool or manage your position. Earnings are shown only when the available vault history covers the deployment and reconciles to your current shares. The activity endpoint returns at most 200 events. At that limit, Mallow withholds the earnings total because earlier deposits might be missing.
 
 ### Try a storefront
 
