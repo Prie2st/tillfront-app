@@ -274,7 +274,7 @@ function Browse({ shop, stale, refresh }: { shop: Shop; stale: boolean; refresh:
       )}
       <footer className="shop-footer">
         <Link to="/">
-          <img src="/mark.svg" alt="" width="20" height="20" />
+          <img src="/mark.svg" alt="" width="22" height="14" />
           Powered by Mallow
         </Link>
       </footer>
