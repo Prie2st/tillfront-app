@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { DEPLOYMENT } from "../lib/config";
-import { guideKey, placeCard, topics, tours, type Stop, type Topic } from "../lib/guide";
+import { guideKey, openTill, placeCard, topics, tours, type Stop, type Topic } from "../lib/guide";
 import type { WorkspaceName } from "../lib/workspaces";
 import { Icon } from "./Icon";
 import { Dialog } from "./Workspace";
@@ -11,6 +11,7 @@ const terms = {
   fee: cfg.fee_bps / 100 + "%",
   share: cfg.repay_bps / 100 + "%",
   periods: `${cfg.min_active_periods} of the last ${cfg.window_periods}`,
+  press: typeof matchMedia !== "undefined" && matchMedia("(pointer: coarse)").matches ? "Tap" : "Click",
 };
 
 function seen(workspace: WorkspaceName) {
@@ -21,37 +22,78 @@ function seen(workspace: WorkspaceName) {
   }
 }
 
-/** The tour and the how-to list for one workspace. */
+const dialogOpen = () => !!document.querySelector("dialog[open]");
+
+type Walk = { stops: Stop[]; at: number; /** The person is trying what they were just shown. */ away?: boolean };
+
+/** The tour and the how-to list for one workspace. The tour opens by itself the first time. */
 export function useGuide(workspace: WorkspaceName) {
   const nav = useNavigate();
   const { pathname, search } = useLocation();
+  const here = pathname.replace(/\/+$/, "") + search;
   const [list, setList] = useState(false);
-  const [walk, setWalk] = useState<{ stops: Stop[]; at: number } | null>(null);
-  const [offered, setOffered] = useState(() => !seen(workspace));
+  const [walk, setWalk] = useState<Walk | null>(null);
+  const [wanted, want] = useState(() => !seen(workspace));
+  const opening = useRef(false);
   // Each workspace has its own tour.
   useEffect(() => {
     setWalk(null);
     setList(false);
-    setOffered(!seen(workspace));
+    want(!seen(workspace));
+    opening.current = false;
   }, [workspace]);
 
   function settle() {
-    setOffered(false);
+    want(false);
     try {
       localStorage.setItem(guideKey(workspace), "1");
     } catch {
-      /* It will be offered again next time. */
+      /* It will open again next time. */
     }
   }
+
+  // Waits for something to point at: first the button that opens a till, then the workspace itself.
+  useEffect(() => {
+    if (!wanted || walk || list) return;
+    const timer = setInterval(() => {
+      if (dialogOpen()) return;
+      const stops = tours(terms)[workspace];
+      if (findTarget(stops[0].at) && here === stops[0].to) {
+        settle();
+        setWalk({ stops, at: 0 });
+      } else if (!opening.current && findTarget("open-till")) setWalk({ stops: [openTill(terms)], at: 0 });
+    }, 250);
+    return () => clearInterval(timer);
+  });
+
+  // Picks the tour up again once they have closed what they opened and come back.
+  useEffect(() => {
+    if (!walk?.away) return;
+    let clear = 0;
+    const timer = setInterval(() => {
+      clear = !dialogOpen() && here === walk.stops[walk.at].to ? clear + 1 : 0;
+      if (clear > 2) setWalk({ ...walk, away: false });
+    }, 250);
+    return () => clearInterval(timer);
+  }, [walk, here]);
+
   function visit(stops: Stop[]) {
-    settle();
     setList(false);
-    if (pathname + search !== stops[0].to) nav(stops[0].to);
+    // Nothing else exists before the till does.
+    if (findTarget("open-till")) {
+      opening.current = false;
+      want(true);
+      return setWalk({ stops: [openTill(terms)], at: 0 });
+    }
+    settle();
+    if (here !== stops[0].to) nav(stops[0].to);
     setWalk({ stops, at: 0 });
   }
   const tour = () => visit(tours(terms)[workspace]);
   const show = ({ question, steps, show }: Topic) =>
     visit([{ ...show, title: question, text: steps.slice(0, 2).join(" ") }]);
+  const go = (at: number, away = false) =>
+    setWalk((w) => (w && at < w.stops.length ? { stops: w.stops, at, away } : null));
 
   return {
     button: (
@@ -59,20 +101,6 @@ export function useGuide(workspace: WorkspaceName) {
         <Icon name="help" />
         <span className="desktop-label">Guide</span>
       </button>
-    ),
-    offer: offered && !walk && (
-      <section className="guide-offer" aria-label="Tour">
-        <span>
-          <b>New to {workspace === "lender" ? "lending" : "selling"} with Mallow?</b>
-          <small>A one-minute tour shows you {workspace === "lender" ? "how to invest, earn and cash out" : "how to get paid, sell online and withdraw"}.</small>
-        </span>
-        <button className="primary" onClick={tour}>
-          Take the tour
-        </button>
-        <button className="plain" onClick={settle}>
-          Not now
-        </button>
-      </section>
     ),
     layer: (
       <>
@@ -102,13 +130,20 @@ export function useGuide(workspace: WorkspaceName) {
             </div>
           </Dialog>
         )}
-        {walk && (
+        {walk && !walk.away && (
           <Spotlight
             stop={walk.stops[walk.at]}
             at={walk.at}
             count={walk.stops.length}
-            go={(at) => setWalk(at < walk.stops.length ? { ...walk, at } : null)}
-            close={() => setWalk(null)}
+            go={go}
+            used={() => {
+              if (walk.stops[walk.at].must) opening.current = true;
+              go(walk.at + 1, true);
+            }}
+            close={() => {
+              settle();
+              setWalk(null);
+            }}
           />
         )}
       </>
@@ -120,11 +155,13 @@ function findTarget(name: string) {
   return [...document.querySelectorAll<HTMLElement>(`[data-guide="${name}"]`)].find((e) => e.getClientRects().length);
 }
 
-function Spotlight({ stop, at, count, go, close }: {
+function Spotlight({ stop, at, count, go, used, close }: {
   stop: Stop;
   at: number;
   count: number;
   go: (at: number) => void;
+  /** They pressed the real thing. */
+  used: () => void;
   close: () => void;
 }) {
   const card = useRef<HTMLDivElement>(null);
@@ -160,22 +197,24 @@ function Spotlight({ stop, at, count, go, close }: {
 
   useEffect(() => card.current?.focus({ preventScroll: true }), [stop]);
 
-  // The page underneath still works. Using it ends the tour.
-  const done = useRef(close);
-  done.current = close;
+  // Only the card and the thing it points at respond, so a stray press can't end the tour.
+  const act = useRef({ used, close, at: stop.at });
+  act.current = { used, close, at: stop.at };
   useEffect(() => {
-    const click = (e: MouseEvent) => {
-      if (!card.current?.contains(e.target as Node)) done.current();
+    const press = (e: MouseEvent) => {
+      const on = e.target as Node;
+      if (card.current?.contains(on)) return;
+      if (findTarget(act.current.at)?.contains(on)) return act.current.used();
+      e.preventDefault();
+      e.stopPropagation();
     };
     const key = (e: KeyboardEvent) => {
-      if (e.key === "Escape") done.current();
+      if (e.key === "Escape") act.current.close();
     };
-    // Skip the click that opened this.
-    const timer = setTimeout(() => document.addEventListener("click", click), 0);
+    document.addEventListener("click", press, true);
     document.addEventListener("keydown", key);
     return () => {
-      clearTimeout(timer);
-      document.removeEventListener("click", click);
+      document.removeEventListener("click", press, true);
       document.removeEventListener("keydown", key);
     };
   }, []);
@@ -209,14 +248,16 @@ function Spotlight({ stop, at, count, go, close }: {
                 Back
               </button>
             )}
-            {!last && (
+            {(!last || stop.must) && (
               <button className="plain" onClick={close}>
-                Skip
+                Skip tour
               </button>
             )}
-            <button className="primary" onClick={() => go(at + 1)}>
-              {last ? "Got it" : "Next"}
-            </button>
+            {!stop.must && (
+              <button className="primary" onClick={() => go(at + 1)}>
+                {last ? "Got it" : "Next"}
+              </button>
+            )}
           </span>
         </div>
       </div>

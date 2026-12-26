@@ -39,7 +39,7 @@ Only the café owner can manage Orbit Café. Here’s what the merchant saw afte
 
 To try this yourself, open the [merchant dashboard](https://mallowpay.vercel.app/merchant), choose **Try the demo** and **Open my till**.
 
-New here? Choose **Take the tour** on the first screen, or **Guide** at any time. It covers selling and lending, including how lenders cash out.
+A tour opens the first time you use each workspace. Choose **Guide** to see it again or look something up. It covers selling and lending, including how lenders cash out.
 
 - **At the counter**, choose **New sale**, enter an amount and open the payment link or scan the QR code. After paying, find the sale in **Activity** to issue a refund.
 - **Online**, open **Store → Manage store**, create a shop, add a product and publish. Buy it in a second browser. Use **Orders** to mark it ready and complete pickup. **Analytics** counts catalogue orders, including those paid by QR. Keypad sales appear in **Activity**.

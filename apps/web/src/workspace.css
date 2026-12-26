@@ -1160,6 +1160,12 @@ body:has(.app dialog[open]) {
     transform: none;
   }
 }
+@keyframes guideRing {
+  50% {
+    outline-offset: 5px;
+    outline-color: #8f7ff066;
+  }
+}
 @keyframes tfFade {
   from {
     opacity: 0;
@@ -1185,32 +1191,14 @@ body:has(.app dialog[open]) {
 }
 /* The guide points at the page, which stays usable underneath. */
 .app {
-  & .guide-offer {
-    display: none;
-  }
-  & .canvas:has([data-guide]) .guide-offer {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 12px 16px;
-    margin-bottom: 28px;
-    padding: 18px 20px;
-    border-radius: 20px;
-    background: #efedff;
-    animation: tfReveal 0.35s var(--ease);
-  }
-  & .guide-offer > span {
-    flex: 1 1 240px;
-  }
-  & .guide-offer small {
-    margin-top: 3px;
-    color: #49455f;
-  }
   & .guide-spot {
     position: fixed;
     z-index: 20;
     border-radius: 20px;
+    outline: 3px solid #8f7ff0;
+    outline-offset: 0;
     box-shadow: 0 0 0 200vmax rgb(17 18 19 / 0.55);
+    animation: guideRing 1.4s ease-in-out infinite;
     pointer-events: none;
     transition: top 0.25s var(--ease), left 0.25s var(--ease), width 0.25s var(--ease), height 0.25s var(--ease);
   }

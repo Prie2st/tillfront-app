@@ -1,9 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
-import { placeCard, topics, tours } from "../src/lib/guide";
+import { openTill, placeCard, topics, tours } from "../src/lib/guide";
 
-const terms = { fee: "6%", share: "10%", periods: "2 of the last 4" };
+const terms = { fee: "6%", share: "10%", periods: "2 of the last 4", press: "Click" };
 
 test("everything the guide points at exists on a page", () => {
   const source = ["../src/pages/", "../src/components/"]
@@ -13,7 +13,7 @@ test("everything the guide points at exists on a page", () => {
     .join("\n");
   // Tabs and sidebar links take their names from their labels.
   const derived = new Set(["earned", "earnings", "nav-businesses", "nav-store", "nav-advance"]);
-  const used = [...Object.values(topics(terms)).flat().map((t) => t.show), ...Object.values(tours(terms)).flat()];
+  const used = [openTill(terms), ...Object.values(topics(terms)).flat().map((t) => t.show), ...Object.values(tours(terms)).flat()];
   for (const { at, to } of used) {
     assert.ok(derived.has(at) || source.includes(`data-guide="${at}"`) || source.includes(`guide="${at}"`), at);
     assert.match(to, /^\/(lend|merchant)/);
@@ -22,6 +22,10 @@ test("everything the guide points at exists on a page", () => {
 
 test("a tour stays on one page, so its next stop is always there", () => {
   for (const stops of Object.values(tours(terms))) assert.equal(new Set(stops.map((s) => s.to)).size, 1);
+});
+
+test("every stop says what to press", () => {
+  for (const { text } of [openTill(terms), ...Object.values(tours(terms)).flat()]) assert.match(text, /Click [A-Z]/);
 });
 
 test("the card never leaves the screen or covers what it explains", () => {

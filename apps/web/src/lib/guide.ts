@@ -1,11 +1,15 @@
 import type { WorkspaceName } from "./workspaces";
 
-/** One place the guide points at. `at` matches a data-guide attribute. */
-export type Stop = { to: string; at: string; title: string; text: string };
+/**
+ * One place the guide points at. `at` matches a data-guide attribute. A `must`
+ * stop can't be passed with Next, because nothing after it exists yet.
+ */
+export type Stop = { to: string; at: string; title: string; text: string; must?: boolean };
 /** A question, how to do it, and where. */
 export type Topic = { question: string; steps: string[]; note?: string; show: { to: string; at: string } };
 
-export type Terms = { fee: string; share: string; periods: string };
+/** `press` is Click or Tap, whichever suits the device. */
+export type Terms = { fee: string; share: string; periods: string; press: string };
 
 const testMoney = "This is test money. It has no real value and can’t be sent to a bank.";
 
@@ -125,23 +129,30 @@ export const topics = (t: Terms): Record<WorkspaceName, Topic[]> => ({
   ],
 });
 
-/** The short walk around each workspace. Every stop is on its first page. */
+/** Every seller screen shows this until the till exists, so any guide starts here. */
+export const openTill = (t: Terms): Stop => ({
+  to: "/merchant",
+  at: "open-till",
+  title: "Start here",
+  text: `${t.press} Open my till. It takes a few seconds, and your device may ask you to approve it. Then I’ll show you around.`,
+  must: true,
+});
+
+/** The short walk around each workspace. Every stop is on its first page and says what to press. */
 export const tours = (t: Terms): Record<WorkspaceName, Stop[]> => ({
   lender: [
-    { to: "/lend", at: "balance", title: "Your investment", text: "This is what your share of the vault is worth now. It grows as shops pay their fees, and can fall if a shop never repays." },
-    { to: "/lend", at: "deposit", title: "Put money in", text: `Deposit to fund cash advances for shops. You share the ${t.fee} fee they pay. No money yet? You can add free test dollars there.` },
-    { to: "/lend", at: "cash-out", title: "Cash out or leave", text: "Withdraw takes your money back to your wallet. Choose part of it, or Use full amount to leave completely. It turns on once you’ve deposited." },
-    { to: "/lend", at: "earned", title: "See what you’ve earned", text: "Earnings compares what you put in with what you have now. There’s nothing to claim. It’s already in your balance." },
-    { to: "/lend", at: "nav-businesses", title: "See the shops", text: "Businesses lists shops that use Mallow. Activity shows deposits, advances and repayments." },
-    { to: "/lend", at: "guide", title: "Come back any time", text: "Guide answers common questions and shows you where to tap." },
+    { to: "/lend", at: "deposit", title: "Invest", text: `${t.press} Deposit to fund cash advances for shops and share their ${t.fee} fee. If your wallet is empty, choose Add $25 in test USDC first.` },
+    { to: "/lend", at: "cash-out", title: "Cash out or leave", text: `${t.press} Withdraw to take money back. Choose Use full amount to leave completely. The button stays grey until you deposit.` },
+    { to: "/lend", at: "earned", title: "See what you’ve earned", text: `${t.press} Earnings to compare what you put in with what you have now. There’s nothing to claim. It’s already in your balance.` },
+    { to: "/lend", at: "nav-businesses", title: "See the shops", text: `${t.press} Businesses to see shops that use Mallow and what they sell.` },
+    { to: "/lend", at: "guide", title: "Need help later?", text: `${t.press} Guide for answers to common questions, or to take this tour again.` },
   ],
   seller: [
-    { to: "/merchant", at: "balance", title: "Your till", text: "Your sales land here first. Only you can move the money out." },
-    { to: "/merchant", at: "new-sale", title: "Take a payment", text: "Enter an amount and let your customer scan the QR code." },
-    { to: "/merchant", at: "withdraw", title: "Get your money out", text: "Withdraw moves money from your till to your wallet, in part or in full." },
-    { to: "/merchant", at: "nav-store", title: "Sell online", text: "Build a shop page, share its link and manage pickup orders." },
-    { to: "/merchant", at: "nav-advance", title: "Get a cash advance", text: `Regular sales unlock one. ${t.share} of each sale then repays it.` },
-    { to: "/merchant", at: "guide", title: "Come back any time", text: "Guide answers common questions and shows you where to tap." },
+    { to: "/merchant", at: "new-sale", title: "Take a payment", text: `${t.press} New sale and type an amount. Your customer scans the QR code to pay.` },
+    { to: "/merchant", at: "withdraw", title: "Get your money out", text: `Your sales land in this till. ${t.press} Withdraw to move them to your wallet. The button stays grey until you make a sale.` },
+    { to: "/merchant", at: "nav-store", title: "Sell online", text: `${t.press} Store to build your shop page. Add products, then share the link with customers.` },
+    { to: "/merchant", at: "nav-advance", title: "Get a cash advance", text: `${t.press} Advances to borrow against your sales. Regular sales unlock it, and ${t.share} of each sale repays it.` },
+    { to: "/merchant", at: "guide", title: "Need help later?", text: `${t.press} Guide for answers to common questions, or to take this tour again.` },
   ],
 });
 

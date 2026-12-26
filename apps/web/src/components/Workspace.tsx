@@ -163,7 +163,6 @@ export function Workspace({ children, account, current }: {
         </div>
       </aside>
       <div className="canvas">
-        {guide.offer}
         <HideableAmounts>{children}</HideableAmounts>
       </div>
       {guide.layer}

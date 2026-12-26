@@ -56,6 +56,7 @@ export function Merchant() {
         </p>
         <button
           className="primary big"
+          data-guide="open-till"
           disabled={open.busy}
           onClick={() =>
             open.run(async () => {
