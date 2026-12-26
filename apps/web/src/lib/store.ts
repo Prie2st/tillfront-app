@@ -16,7 +16,7 @@ import { server } from "./chain";
 import { signal } from "./signal";
 import { tillInfo, type TillInfo } from "./tillinfo";
 import type { Wallet } from "./wallet";
-import type { Order, Product, Shop } from "../../../server/src/commerce/model";
+import type { Contact, Order, Product, Shop } from "../../../server/src/commerce/model";
 export type { Order, Product, Shop };
 
 export const money = (cents: number) =>
@@ -54,6 +54,7 @@ export class StoreError extends Error {
   constructor(
     message: string,
     readonly status: number,
+    readonly data?: unknown,
   ) {
     super(message);
   }
@@ -68,17 +69,20 @@ export async function request<T>(path: string, method = "GET", data?: unknown, s
   });
   const result = await res.json().catch(() => null);
   if (!res.ok || !result)
-    throw new StoreError(result?.error || "Store service unavailable. Please try again.", res.status);
+    throw new StoreError(result?.error || "Store service unavailable. Please try again.", res.status, result);
   return result;
 }
 
+/** What's left of an order link once it has expired. */
+export type Expired = { name: string; contact: Contact | null };
+
 /** Loads something a public link points to. A dead link is an answer, not an outage. */
-export async function find<T>(path: string): Promise<{ found: T | null; expired?: boolean }> {
+export async function find<T>(path: string): Promise<{ found: T | null; expired?: Expired }> {
   try {
     return { found: await request<T>(path) };
   } catch (e) {
     if (e instanceof StoreError && e.status === 404) return { found: null };
-    if (e instanceof StoreError && e.status === 410) return { found: null, expired: true };
+    if (e instanceof StoreError && e.status === 410) return { found: null, expired: e.data as Expired };
     throw e;
   }
 }
@@ -89,6 +93,23 @@ export async function tillWithName(till: string): Promise<TillInfo> {
   if (info.name) return info;
   const shop = await request<{ name?: string | null }>("/register/" + till).catch(() => null);
   return { ...info, name: shop?.name ?? null };
+}
+
+const noteKey = (till: string) => storeKey(till) + ".note";
+export function savedNote(till: string) {
+  try {
+    return localStorage.getItem(noteKey(till)) ?? "";
+  } catch {
+    return "";
+  }
+}
+export function saveNote(till: string, note: string) {
+  try {
+    if (note) localStorage.setItem(noteKey(till), note);
+    else localStorage.removeItem(noteKey(till));
+  } catch {
+    /* The note stays in the open cart. */
+  }
 }
 
 export type Cart = Record<string, number>;
@@ -106,8 +127,9 @@ export function saveCart(till: string, cart: Cart) {
     /* Browsing can continue with the in-memory cart. */
   }
 }
-/** Puts an unpaid order's items back, keeping anything added since. */
+/** Puts an unpaid order's items and note back, keeping anything added since. */
 export function restoreCart(till: string, order: Order) {
+  if (order.note && !savedNote(till)) saveNote(till, order.note);
   const cart = { ...Object.fromEntries(order.lines.map((l) => [l.id, l.quantity])), ...savedCart(till) };
   saveCart(till, cart);
   return cart;

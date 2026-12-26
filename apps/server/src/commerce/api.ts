@@ -8,6 +8,7 @@ import {
   Problem,
   available,
   check,
+  contactOf,
   field,
   fullyRefunded,
   indexedPayments,
@@ -157,6 +158,8 @@ export function commerce(db: CommerceDB, ledger: Ledger) {
           name: field(b.name, 60, true),
           description: field(b.description, 240),
           pickup: field(b.pickup, 180),
+          // Pages opened before this existed don't send it. Keep what's saved.
+          contact: b.contact === undefined ? (prev?.contact ?? null) : contactOf(b.contact),
           published: b.published === true,
           products: prev?.products ?? [],
         };
@@ -259,6 +262,7 @@ export function commerce(db: CommerceDB, ledger: Ledger) {
     const b = await json(c);
     check(b.key === undefined || (typeof b.key === "string" && UUID.test(b.key)), "Invalid checkout.");
     const key = b.key as string | undefined;
+    const note = field(b.note ?? "", 200);
     return c.json(
       await db.run(till, async (r) => {
         // A retry after a lost response returns the order it already reserved.
@@ -272,6 +276,7 @@ export function commerce(db: CommerceDB, ledger: Ledger) {
         );
         const order = reserve(shop, orders, b.items);
         if (key) order.key = key;
+        if (note) order.note = note;
         if (b.channel === "qr") order.channel = "qr";
         await r.put(orderBucket(till), order.key, order);
         return { key: order.key };
@@ -308,8 +313,11 @@ export function commerce(db: CommerceDB, ledger: Ledger) {
   api.get("/order/:till/:key", async (c) => {
     const { order, shop } = await settle(c.req.param("till"), c.req.param("key"));
     const ends = linkEnds(order);
-    check(ends === null || ends > Date.now(), "This order link has expired.", 410);
-    return c.json({ order, ends, slug: shop.slug, name: shop.name, pickup: shop.pickup });
+    const contact = shop.contact ?? null;
+    // Nothing about the order, only how to ask the shop about it.
+    if (ends !== null && ends <= Date.now())
+      return c.json({ error: "This order link has expired.", name: shop.name, contact }, 410);
+    return c.json({ order, ends, slug: shop.slug, name: shop.name, pickup: shop.pickup, contact });
   });
 
   api.put("/manage/order/:key/check", async (c) => {

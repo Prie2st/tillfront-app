@@ -13,12 +13,15 @@ export type Product = {
   stock: number | null;
   revision: number;
 };
+/** How customers reach the shop. The seller chooses to publish it. */
+export type Contact = { kind: "whatsapp" | "phone" | "email"; value: string };
 export type Shop = {
   till: string;
   name: string;
   slug: string;
   description: string;
   pickup: string;
+  contact?: Contact | null;
   published: boolean;
   products: Product[];
 };
@@ -30,6 +33,8 @@ export type Order = {
   created: number;
   expires: number;
   lines: Line[];
+  /** What the customer asked for. Never goes on the ledger. */
+  note?: string;
   cents: number;
   payment: Payment | null;
   fulfillment: "new" | "ready" | "completed";
@@ -42,7 +47,7 @@ export type Order = {
 export class Problem extends Error {
   constructor(
     message: string,
-    readonly status: 400 | 401 | 403 | 404 | 409 | 410 | 429 | 503 = 400,
+    readonly status: 400 | 401 | 403 | 404 | 409 | 429 | 503 = 400,
   ) {
     super(message);
   }
@@ -56,6 +61,20 @@ export function field(value: unknown, length: number, required = false) {
     "Check the required fields and their lengths.",
   );
   return value.trim();
+}
+/** Values end up in links, so only plain numbers and addresses get through. */
+export function contactOf(value: unknown): Contact | null {
+  if (value === null) return null;
+  const { kind, value: text } = (value ?? {}) as Record<string, unknown>;
+  check(kind === "whatsapp" || kind === "phone" || kind === "email", "Choose how customers can reach you.");
+  const given = field(text, 254, true);
+  if (kind === "email") {
+    check(/^[a-z0-9._+-]+@[a-z0-9-]+(\.[a-z0-9-]+)+$/i.test(given), "Enter an email address like hello@example.com.");
+    return { kind, value: given };
+  }
+  const number = given.replace(/[\s().-]/g, "").replace(/^00/, "+");
+  check(/^\+[1-9]\d{6,14}$/.test(number), "Start the number with + and your country code, like +234 801 234 5678.");
+  return { kind, value: number };
 }
 export function validPayment(o: Order) {
   return !!o.payment && BigInt(o.payment.amount) === BigInt(o.cents) * 100000n;

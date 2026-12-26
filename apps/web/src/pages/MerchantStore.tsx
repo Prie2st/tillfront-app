@@ -27,7 +27,8 @@ import {
   type Product,
   type Shop,
 } from "../lib/store";
-import { OrderLines, ProductPhoto } from "./Storefront";
+import type { Contact } from "../lib/contact";
+import { OrderLines, OrderNote, ProductPhoto } from "./Storefront";
 
 type Dashboard = { shop: Shop | null; orders: Order[] };
 type Save = (path: string, body: unknown) => Promise<void>;
@@ -174,6 +175,14 @@ function Manage({ till, session, logout }: { till: string; session: string; logo
           )}
         </div>
       </div>
+      {shop.published && !shop.contact && (
+        <p className="small add-contact">
+          Customers have no way to reach you yet.{" "}
+          <button className="link" onClick={() => setEdit("shop")}>
+            Add a contact
+          </button>
+        </p>
+      )}
       <div className="tabs store-tabs">
         {(
           [
@@ -243,6 +252,7 @@ function Manage({ till, session, logout }: { till: string; session: string; logo
                       hour: "numeric",
                       minute: "2-digit",
                     })}
+                    {o.note && " · Note"}
                   </small>
                 </span>
                 <span className="order-channel">{o.channel === "qr" ? "QR code" : "Online"}</span>
@@ -405,11 +415,22 @@ function ShopForm({ shop, initial, save }: { shop?: Shop; initial?: string; save
       .slice(0, 40);
   const [description, describe] = useState(shop?.description ?? "");
   const [pickup, instruct] = useState(shop?.pickup ?? "");
+  const [kind, reachBy] = useState<Contact["kind"] | "">(shop?.contact?.kind ?? "");
+  const [reach, reachAt] = useState(shop?.contact?.value ?? "");
   const [published, publish] = useState(shop?.published ?? false);
   return (
     <Form
       label={shop ? (published && !shop.published ? "Publish shop" : "Save changes") : "Create shop"}
-      submit={() => save("/shop", { name: title, slug: link, description, pickup, published })}
+      submit={() => 
+        save("/shop", {
+          name: title,
+          slug: link,
+          description,
+          pickup,
+          contact: kind ? { kind, value: reach } : null,
+          published,
+        })
+      }
     >
       <label>
         Shop name
@@ -450,6 +471,37 @@ function ShopForm({ shop, initial, save }: { shop?: Shop; initial?: string; save
           placeholder="Location and pickup hours"
         />
       </label>
+      <label>
+        How customers can reach you
+        <Select
+          value={kind}
+          onChange={(e) => {
+            const next = e.target.value as typeof kind;
+            // A number works for both calls and WhatsApp. An address doesn't.
+            if ((next === "email") !== (kind === "email")) reachAt("");
+            reachBy(next);
+          }}
+        >
+          <option value="">Don’t show a contact</option>
+          <option value="whatsapp">WhatsApp</option>
+          <option value="phone">Phone call</option>
+          <option value="email">Email</option>
+        </Select>
+      </label>
+      {kind && (
+        <label>
+          {kind === "email" ? "Email address" : "Phone number"}
+          <input
+            required
+            type={kind === "email" ? "email" : "tel"}
+            maxLength={254}
+            value={reach}
+            onChange={(e) => reachAt(e.target.value)}
+            placeholder={kind === "email" ? "hello@example.com" : "+234 801 234 5678"}
+          />
+          <small>Anyone who visits your shop can see this. Use a business contact, not a private one.</small>
+        </label>
+      )}
       {shop && (
         <label className="store-toggle">
           <input type="checkbox" checked={published} onChange={(e) => publish(e.target.checked)} />
@@ -618,6 +670,7 @@ function OrderDetail({
       <small>
         {o.channel === "qr" ? "QR code" : "Online checkout"} · {new Date(o.created).toLocaleString()}
       </small>
+      <OrderNote order={o} />
       <OrderLines order={o} />
       {o.shortage && <small>Stock was short when payment arrived. Check availability before marking ready.</small>}
       {o.payment && (

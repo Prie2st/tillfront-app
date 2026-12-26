@@ -15,6 +15,8 @@ import {
   restoreCart,
   saveCart,
   savedCart,
+  savedNote,
+  saveNote,
   shopUrl,
   status,
   storeKey,
@@ -25,6 +27,7 @@ import {
 } from "../lib/store";
 import { exact } from "../components/Actions";
 import { Secret } from "../components/Secret";
+import { contactLink, type Contact } from "../lib/contact";
 import { Pay } from "./Pay";
 
 export function ProductPhoto({ product: p }: { product: Product }) {
@@ -32,6 +35,32 @@ export function ProductPhoto({ product: p }: { product: Product }) {
     <span className="product-photo">
       {p.photo ? <img alt="" loading="lazy" src={photoUrl(p.photo)} /> : <Icon name="bag" />}
     </span>
+  );
+}
+
+/** Shows the number or address too, for devices with no app to open it. */
+export function ContactShop({ contact, order }: { contact?: Contact | null; order?: Order }) {
+  if (!contact) return null;
+  const web = contact.kind === "whatsapp";
+  return (
+    <a
+      className="pill contact-shop"
+      href={contactLink(contact, order && orderNumber(order))}
+      {...(web && { target: "_blank", rel: "noopener noreferrer" })}
+    >
+      <Icon name={contact.kind === "phone" ? "phone" : "message"} />
+      <span>{web ? "Message the shop on WhatsApp" : (contact.kind === "phone" ? "Call " : "Email ") + contact.value}</span>
+    </a>
+  );
+}
+
+export function OrderNote({ order }: { order: Order }) {
+  if (!order.note) return null;
+  return (
+    <div className="order-note">
+      <b>Note for the shop</b>
+      <p>{order.note}</p>
+    </div>
   );
 }
 
@@ -90,6 +119,7 @@ function Browse({ shop, stale, refresh }: { shop: Shop; stale: boolean; refresh:
   const [term, search] = useState("");
   const [category, filter] = useState("");
   const [cart, setCart] = useState<Cart>(() => savedCart(shop.till));
+  const [note, setNote] = useState(() => savedNote(shop.till));
   // One id per checkout attempt, so retrying can't reserve the same cart twice.
   const attempt = useRef<string>(undefined);
   const [modal, show] = useState<Product | "cart" | null>(null);
@@ -137,6 +167,7 @@ function Browse({ shop, stale, refresh }: { shop: Shop; stale: boolean; refresh:
       const { key } = await request<{ key: string }>("/checkout/" + shop.till, "POST", {
         key: attempt.current,
         channel: asQr ? "qr" : "online",
+        note,
         items: lines.map((p) => ({ id: p.id, cents: p.cents, quantity: cart[p.id] })),
       });
       const url = orderUrl(shop.till, key);
@@ -149,6 +180,8 @@ function Browse({ shop, stale, refresh }: { shop: Shop; stale: boolean; refresh:
       }
       attempt.current = undefined;
       setCart({});
+      setNote("");
+      saveNote(shop.till, "");
       show(null);
       if (asQr) setQr(url);
       else nav(url);
@@ -193,6 +226,7 @@ function Browse({ shop, stale, refresh }: { shop: Shop; stale: boolean; refresh:
               {shop.pickup}
             </small>
           )}
+          <ContactShop contact={shop.contact} />
         </div>
         <img src="/landing/lender-shop.webp" alt="" width="800" height="800" />
       </section>
@@ -340,6 +374,24 @@ function Browse({ shop, stale, refresh }: { shop: Shop; stale: boolean; refresh:
                   {shop.pickup && <small>{shop.pickup}</small>}
                   <small>We’ll hold your items for 15 minutes once you start checkout.</small>
                 </div>
+                <div className="store-form">
+                  <label>
+                    Note for the shop (optional)
+                    <textarea
+                      rows={2}
+                      maxLength={200}
+                      value={note}
+                      disabled={busy}
+                      placeholder="For example, no sugar"
+                      onChange={(e) => {
+                        setNote(e.target.value);
+                        saveNote(shop.till, e.target.value);
+                        attempt.current = undefined;
+                      }}
+                    />
+                  </label>
+                  <small>The shop and anyone with your order link can read this. Leave out private details.</small>
+                </div>
                 {(issue || invalid) && (
                   <div className="error" role="alert">
                     {issue || "Reduce the quantity to match available stock."}
@@ -361,7 +413,10 @@ function Browse({ shop, stale, refresh }: { shop: Shop; stale: boolean; refresh:
           url={qr}
           till={shop.till}
           close={(expired) => {
-            if (expired) setCart(restoreCart(shop.till, expired));
+            if (expired) {
+              setCart(restoreCart(shop.till, expired));
+              setNote(savedNote(shop.till));
+            }
             setQr("");
             refresh();
           }}
@@ -371,7 +426,14 @@ function Browse({ shop, stale, refresh }: { shop: Shop; stale: boolean; refresh:
   );
 }
 
-type Purchase = { order: Order; ends: number | null; slug: string; name: string; pickup: string };
+type Purchase = {
+  order: Order;
+  ends: number | null;
+  slug: string;
+  name: string;
+  pickup: string;
+  contact: Contact | null;
+};
 function usePurchase(till: string, key: string) {
   return usePoll(
     () => find<Purchase>("/order/" + encodeURIComponent(till) + "/" + encodeURIComponent(key)),
@@ -482,9 +544,10 @@ export function StoreCheckout() {
       <div className="welcome center">
         <h1>This order link has expired</h1>
         <p>
-          Order links stop working 24 hours after pickup or a full refund. The shop still has the order, so contact them
-          if you need help with it.
+          Order links stop working 24 hours after pickup or a full refund. {data.expired.name} still has the order, so
+          contact them if you need help with it.
         </p>
+        <ContactShop contact={data.expired.contact} />
       </div>
     );
   if (!data.found)
@@ -494,7 +557,7 @@ export function StoreCheckout() {
         <p>This order link isn’t complete. Ask the shop for the link again.</p>
       </div>
     );
-  const { order, ends, name, pickup, slug } = data.found;
+  const { order, ends, name, pickup, slug, contact } = data.found;
   const closed = !!order.payment || order.expires <= Math.max(Date.now(), now);
   const state = status(order);
   const instructions: Record<string, string> = {
@@ -522,6 +585,7 @@ export function StoreCheckout() {
             </span>
           </div>
           <OrderLines order={order} />
+          <OrderNote order={order} />
           <div className="pickup-details">
             <Icon name="pickup" />
             <div>
@@ -535,6 +599,7 @@ export function StoreCheckout() {
               )}
             </div>
           </div>
+          <ContactShop contact={contact} order={order} />
           {error && <button onClick={refresh}>Retry order check</button>}
         </section>
         {closed ? (

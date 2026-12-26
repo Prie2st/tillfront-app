@@ -279,7 +279,13 @@ test("a customer's link expires a day after pickup, while the owner keeps the or
 
   const bucket = "orders:" + f.till;
   await f.db.run(f.till, (r) => r.put(bucket, key, { ...o, completedAt: Date.now() - DAY - 1000 }));
-  assert.deepEqual(await f.send(link, undefined, 410), { error: "This order link has expired." });
+  // Only who to ask, and nothing about the order.
+  await f.send("/manage/shop", { ...shop, contact: { kind: "email", value: "hello@example.com" } });
+  assert.deepEqual(await f.send(link, undefined, 410), {
+    error: "This order link has expired.",
+    name: shop.name,
+    contact: { kind: "email", value: "hello@example.com" },
+  });
   assert.equal((await f.send("/manage")).orders[0].id, o.id);
   await f.send(path + "/check", {});
   assert.equal((await f.api.request(path + "/check", { method: "PUT", body: "{}" })).status, 401);
@@ -331,4 +337,43 @@ test("only the owner can unlist a till, with or without a store, and it leaves n
 
   await f.send("/manage/listing", { listed: true });
   assert.deepEqual(directory(rows, await unlistedTills(f.db)).tills, rows);
+});
+
+test("a seller chooses a public contact, and only safe numbers and addresses are kept", async (t) => {
+  const f = await fixture(t);
+  await f.create();
+  const open = async () => (await f.send("/shops/" + shop.slug)).contact;
+  const save = (contact: unknown, status = 200) => f.send("/manage/shop", { ...shop, contact }, status);
+  assert.equal(await open(), null);
+  await save({ kind: "whatsapp", value: " 00234 (801) 234-5678 " });
+  assert.deepEqual(await open(), { kind: "whatsapp", value: "+2348012345678" });
+  // Pages opened before contacts existed must not wipe one.
+  await f.send("/manage/shop", shop);
+  assert.deepEqual(await open(), { kind: "whatsapp", value: "+2348012345678" });
+  for (const value of ["08012345678", "+0123456789", "+12", "+1234567890123456", "", "javascript:alert(1)", "+234801234567x", 5])
+    await save({ kind: "phone", value }, 400);
+  for (const value of ["shop", "a@b", "a@b.com?bcc=x@y.com", "a b@c.com", "a@b.com,c@d.com", "<a@b.com>", "a@b.com&x"])
+    await save({ kind: "email", value }, 400);
+  for (const contact of [{ kind: "link", value: "https://example.com" }, "x", 5, {}, []]) await save(contact, 400);
+  assert.deepEqual(await open(), { kind: "whatsapp", value: "+2348012345678" });
+  await save({ kind: "email", value: "hello+shop@mail.example.com" });
+  assert.equal((await open()).kind, "email");
+  await save(null);
+  assert.equal(await open(), null);
+});
+
+test("an order note reaches the seller and the order link, trimmed and limited", async (t) => {
+  const f = await fixture(t);
+  const [p] = (await f.create()).products;
+  await f.send("/manage/product", { ...p, stock: null });
+  const items = [{ id: p.id, cents: p.cents, quantity: 1 }];
+  const { key } = await f.send(f.checkout, { items, note: "  No sugar.\nI’ll come at 5 <b>  " }, 201);
+  assert.equal((await f.send("/order/" + f.till + "/" + key)).order.note, "No sugar.\nI’ll come at 5 <b>");
+  assert.equal((await f.send("/manage")).orders[0].note, "No sugar.\nI’ll come at 5 <b>");
+  for (const note of ["x".repeat(201), 5, {}]) await f.send(f.checkout, { items, note }, 400);
+  assert.equal((await f.send("/manage")).orders.length, 1);
+  for (const note of ["   ", undefined]) {
+    const { key } = await f.send(f.checkout, { items, note }, 201);
+    assert.ok(!("note" in (await f.send("/order/" + f.till + "/" + key)).order));
+  }
 });

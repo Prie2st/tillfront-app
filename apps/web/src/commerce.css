@@ -731,6 +731,53 @@
   & .pickup-details svg {
     margin-top: 2px;
   }
+  & .contact-shop {
+    margin-top: 18px;
+    max-width: 100%;
+    padding-block: 10px;
+    border-radius: 24px;
+    background: white;
+    line-height: 1.35;
+    text-align: left;
+  }
+  & .contact-shop svg {
+    flex: none;
+  }
+  & .contact-shop span {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  & .welcome .contact-shop {
+    background: var(--bg);
+  }
+  & .order-note {
+    border-top: 1px solid var(--line);
+    padding-block: 16px;
+  }
+  & .order-note p {
+    margin: 4px 0 0;
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+  }
+  & .dialog-body .order-note {
+    border: 0;
+    border-radius: 16px;
+    padding: 14px 18px;
+    background: #efedff;
+  }
+  & .store-form .select-control {
+    display: block;
+    margin-top: 8px;
+  }
+  & .store-form .select-control select {
+    width: 100%;
+  }
+  & .shop-cart .store-form {
+    margin-bottom: 12px;
+  }
+  & .add-contact {
+    margin: 0 0 16px;
+  }
   & .pickup-details small {
     margin-top: 4px;
   }
