@@ -38,6 +38,16 @@ export function status(order: Order) {
 /** Paid orders the merchant still has to prepare. */
 export const waitingOrders = (orders: Order[]) => orders.filter((o) => ["Paid", "Check stock"].includes(status(o))).length;
 export const waitingCount = signal(0);
+/** Updates the count, if this tab may already read the shop's orders. */
+export async function countWaiting(wallet: Wallet) {
+  const session = sessionFor(wallet);
+  if (!session) return;
+  try {
+    waitingCount.set(waitingOrders((await request<{ orders: Order[] }>("/manage", "GET", undefined, session)).orders));
+  } catch (e) {
+    if (e instanceof StoreError && e.status === 401) endSession(wallet);
+  }
+}
 /** Register sales use a timestamp as their id. Storefront ids start above any of those. */
 export const isStoreOrder = (id: bigint) => id >= 1_000_000_000_000_000n;
 export class StoreError extends Error {

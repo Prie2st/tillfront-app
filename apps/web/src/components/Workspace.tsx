@@ -1,7 +1,7 @@
 import { ErrorPopup } from "./ErrorPopup";
 import { useEffect, useLayoutEffect, useId, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { fromUnits } from "../lib/money";
+import { centsText, fromUnits } from "../lib/money";
 import { waitingCount } from "../lib/store";
 import { destinations, lenderView, type WorkspaceName } from "../lib/workspaces";
 import { Icon } from "./Icon";
@@ -290,12 +290,12 @@ export function Amount({
       </div>
       {max !== undefined && (
         <div className="spread small">
-          <span className="muted">${fromUnits(max, 2, 7)} available</span>
+          <span className="muted" title={"$" + fromUnits(max, 2, 7)}>${centsText(max)} available</span>
           <button
             type="button"
             className="link"
             disabled={disabled || max <= 0n}
-            onClick={() => set(fromUnits(max, 2, 7).replaceAll(",", ""))}
+            onClick={() => set(centsText(max))}
           >
             Use full amount
           </button>

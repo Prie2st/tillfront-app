@@ -58,6 +58,7 @@ export function WalletGate({
   const [needsTrust, setNeedsTrust] = useState(false);
   const services = useDemoServices();
   const approval = stage.use();
+  const [lost, setLost] = useState(false);
 
   // Offer access to the second wallet for people who used both roles before
   // the workspaces shared a connection. Never migrate or overwrite their keys.
@@ -71,16 +72,19 @@ export function WalletGate({
     </button>
   );
 
-  async function useDemo() {
+  /** `saved` means we're reopening it unasked, so a failure isn't a sign-in problem. */
+  async function useDemo(saved = false) {
     setError(null);
     setBusy("Opening your demo…");
     try {
       const w = demoWallet(role);
       await prepareDemoWallet(w, setBusy);
       rememberChoice(role, "demo");
+      setLost(false);
       setWallet(w);
     } catch (e) {
-      setError({ reason: explain(e, "wallet") });
+      if (saved) setLost(true);
+      else setError({ reason: explain(e, "wallet") });
     } finally {
       setRestoring(false);
       stage.set(null);
@@ -151,28 +155,27 @@ export function WalletGate({
     }
   }
 
-  async function restore() {
-    setRestoring(true);
+  async function restore(quiet = false) {
+    if (!quiet) setRestoring(true);
     setError(null);
     try {
       const address = localStorage.getItem(addressKey);
-      if (!address || rememberedChoice(role) !== "passkey") return;
+      if (!address || rememberedChoice(role) !== "passkey") return setLost(false);
       const saved = await restorePasskeyWallet(role, address);
       // A different tab may have disconnected or switched accounts while we waited.
       if (localStorage.getItem(addressKey) !== address || rememberedChoice(role) !== "passkey") return;
+      setLost(false);
       if (saved) setWallet(saved);
       else {
         localStorage.removeItem(addressKey);
         rememberChoice(role, null);
       }
     } catch (e) {
-      setError(e instanceof PasskeyLoadError ? {
+      if (e instanceof PasskeyLoadError) setError({
         reason: "Passkey sign-in couldn’t load.",
         action: { label: "Refresh page", run: () => window.location.reload() },
-      } : {
-        reason: "We couldn’t reconnect to your saved wallet.",
-        action: { label: "Try again", run: restore },
       });
+      else setLost(true);
     } finally {
       setRestoring(false);
     }
@@ -182,10 +185,30 @@ export function WalletGate({
     if (started.current) return;
     started.current = true;
     const choice = rememberedChoice(role);
-    if (choice === "demo") void useDemo();
+    if (choice === "demo") void useDemo(true);
     if (choice === "passkey") void restore();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [role]);
+
+  // The saved wallet is fine, the network isn't. Keep trying while they wait.
+  const reopening = useRef(false);
+  const reopen = useRef(async () => {});
+  reopen.current = async () => {
+    if (reopening.current) return;
+    reopening.current = true;
+    await (rememberedChoice(role) === "demo" ? useDemo(true) : restore(true));
+    reopening.current = false;
+  };
+  useEffect(() => {
+    if (!lost) return;
+    const retry = () => void (!document.hidden && reopen.current());
+    const timer = setInterval(retry, 10_000);
+    window.addEventListener("online", retry);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener("online", retry);
+    };
+  }, [lost]);
 
   useEffect(() => {
     if (wallet?.kind !== "passkey" || !remember) return;
@@ -238,6 +261,29 @@ export function WalletGate({
         <p><i className="spinner" /> {busy || "Opening your saved wallet…"}</p>
       </div>
     );
+    if (lost) {
+      const reconnect = (
+        <div className="choices">
+          <button className="primary big" disabled={!!busy} onClick={() => reopen.current()}>Try again</button>
+          <button className="plain" onClick={() => setLost(false)}>Use another wallet</button>
+        </div>
+      );
+      const reason = "Your wallet is still saved in this browser. We’ll keep trying to reconnect.";
+      if (role === "customer") return <><p className="center" role="status">We can’t reach Stellar right now. {reason}</p>{reconnect}</>;
+      return (
+        <>
+          <SimpleHeader />
+          <div className="entry">
+            <div className="login" role="status">
+              <img src="/till-wallet.svg" alt="" width="164" height="134" />
+              <h1>We can’t reach Stellar right now</h1>
+              <p>{reason}</p>
+              {reconnect}
+            </div>
+          </div>
+        </>
+      );
+    }
     const choices = restoring ? (
       <div className="choices">
         <p className="small muted" role="status"><i className="spinner" /> {busy || "Opening your saved wallet…"}</p>
@@ -246,7 +292,7 @@ export function WalletGate({
       <div className="choices" key={step}>
         {step === "options" ? (
           <>
-            <button className="primary big demo-action" disabled={!!busy} onClick={useDemo}>
+            <button className="primary big demo-action" disabled={!!busy} onClick={() => useDemo()}>
               {rememberedChoice(role) === "demo" ? "Continue demo" : "Try the demo"}
               <Icon name="arrow" />
             </button>

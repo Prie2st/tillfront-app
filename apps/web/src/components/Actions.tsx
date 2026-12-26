@@ -2,7 +2,7 @@ import { useState, type ReactNode } from "react";
 import type { IconName } from "./Icon";
 import { Amount, Dialog, Icon } from "./Workspace";
 import { ActionStatus, TxLink, useAction, useDemoServices } from "./ui";
-import { toUnits, fromUnits } from "../lib/money";
+import { centsText, toUnits, fromUnits } from "../lib/money";
 
 export function exact(units: bigint) {
   return "$" + fromUnits(units, 2, 7);
@@ -65,12 +65,14 @@ export function MoneyDialog({
   let value = 0n,
     issue = "";
   try {
-    value = toUnits(amount);
+    // Balances can end in a fraction of a cent. The amount shown as available means all of it.
+    value = max !== undefined && amount.trim() === centsText(max) ? max : toUnits(amount);
     if (value === 0n && !zero) issue = "Enter an amount above zero.";
     if (max !== undefined && value > max) issue = "Enter an amount within the available balance.";
   } catch {
     issue = "Enter a valid amount with up to 7 decimal places.";
   }
+  const shown = value === max ? "$" + centsText(value) : exact(value);
   return (
     <Dialog title={title} busy={tx.busy} close={close}>
       {done ? (
@@ -79,7 +81,7 @@ export function MoneyDialog({
             <Icon name="check" />
           </span>
           <h2>Confirmed</h2>
-          <div className="number">{exact(value)}</div>
+          <div className="number">{shown}</div>
           <TxLink hash={tx.hash} />
           {after}
           <button className="primary big" onClick={close}>
@@ -110,7 +112,7 @@ export function MoneyDialog({
               )
             }
           >
-            {tx.busy ? "Confirming…" : action + (!issue ? " " + exact(value) : "")}
+            {tx.busy ? "Confirming…" : action + (!issue ? " " + shown : "")}
           </button>
           {tx.busy && <ActionStatus />}
         </div>

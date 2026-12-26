@@ -12,6 +12,7 @@ import { ResetWallets } from "./pages/ResetWallets";
 
 import { Business, ChooseWorkspace } from "./pages/Business";
 import { SimpleHeader } from "./components/Workspace";
+import { pageTitle } from "./lib/title";
 import { Pay } from "./pages/Pay";
 import { Lend } from "./pages/Lend";
 import { Receipt } from "./pages/Receipt";
@@ -20,6 +21,14 @@ import { Storefront, StoreCheckout } from "./pages/Storefront";
 import "./styles.css";
 import "./workspace.css";
 import "./commerce.css";
+
+function PageTitle() {
+  const { pathname, search } = useLocation();
+  useEffect(() => {
+    document.title = pageTitle(pathname, search);
+  }, [pathname, search]);
+  return null;
+}
 
 function AppLayout() {
   const { pathname, search } = useLocation();
@@ -38,6 +47,7 @@ function AppLayout() {
 function App() {
   return (
     <BrowserRouter>
+      <PageTitle />
       <Routes>
         <Route element={<AppLayout />}>
           <Route path="/reset" element={<ResetWallets />} />

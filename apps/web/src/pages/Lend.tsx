@@ -54,7 +54,7 @@ function Vault({ wallet, connect }: { wallet?: Wallet; connect?: ReactNode }) {
       ]);
       return { assets, cash, receivable, shares };
     },
-    8000,
+    15000,
     [],
   );
   const cfg = DEPLOYMENT.capitalConfig;
@@ -171,7 +171,7 @@ function Position({ wallet, cash, update }: { wallet: Wallet; cash: bigint; upda
       ]);
       return { shares, value, total, assets, bal, xbal };
     },
-    8000,
+    15000,
     [wallet.address],
   );
 
@@ -268,7 +268,7 @@ function Position({ wallet, cash, update }: { wallet: Wallet; cash: bigint; upda
           action="Withdraw"
           summary={(amount) => (
             <>
-              <Line label="Left in the vault">{roundedUsd(p.value > amount ? p.value - amount : 0n)}</Line>
+              <Line label="Your remaining balance">{roundedUsd(p.value > amount ? p.value - amount : 0n)}</Line>
               <p>The money goes to your wallet. You can withdraw as long as the vault has cash available.</p>
             </>
           )}

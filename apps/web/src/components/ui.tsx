@@ -43,27 +43,59 @@ export function Progress({ value, max }: { value: bigint; max: bigint }) {
   );
 }
 
-/** Polls `load` every `ms` while mounted. Returns data, error and a manual refresh. */
+/**
+ * Loads now, then again `ms` after each reply while the page is visible.
+ * One slow reply never stacks up more requests, and an older reply never
+ * replaces a newer one. Returns data, error and a manual refresh.
+ */
 export function usePoll<T>(load: () => Promise<T>, ms: number, deps: unknown[]) {
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState<string | null>(null);
   const loadRef = useRef(load);
   loadRef.current = load;
+  const started = useRef(0);
+  const settled = useRef(0);
   const refresh = useCallback(async () => {
+    const turn = ++started.current;
+    const settle = (apply: () => void) => {
+      if (turn <= settled.current) return;
+      settled.current = turn;
+      apply();
+    };
     try {
-      setData(await loadRef.current());
-      setError(null);
+      const result = await loadRef.current();
+      settle(() => {
+        setData(result);
+        setError(null);
+      });
     } catch (e) {
-      setError(explain(e, "load"));
+      settle(() => setError(explain(e, "load")));
     }
   }, []);
   useEffect(() => {
     let alive = true;
-    void refresh();
-    const t = setInterval(() => alive && void refresh(), ms);
+    let waiting = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    async function tick() {
+      clearTimeout(timer);
+      if (waiting) return;
+      waiting = true;
+      // Give up waiting on a connection that has gone silent.
+      let limit: ReturnType<typeof setTimeout> | undefined;
+      await Promise.race([refresh(), new Promise((done) => (limit = setTimeout(done, 45_000)))]);
+      clearTimeout(limit);
+      waiting = false;
+      if (alive && !document.hidden) timer = setTimeout(tick, ms);
+    }
+    const onVisibility = () => (document.hidden ? clearTimeout(timer) : void tick());
+    document.addEventListener("visibilitychange", onVisibility);
+    void tick();
     return () => {
       alive = false;
-      clearInterval(t);
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", onVisibility);
+      // Whatever is still on its way was asked for something else.
+      settled.current = started.current;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, deps);

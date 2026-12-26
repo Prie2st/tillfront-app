@@ -4,7 +4,7 @@ import { usePoll } from "./ui";
 import { EXPLORER_CONTRACT, EXPLORER_TX } from "../lib/config";
 import { shortAddr, roundedUsd, usd } from "../lib/money";
 import { tillInfo } from "../lib/tillinfo";
-import { personalEvents, vaultHistory, type VaultEvent } from "../lib/lending";
+import { personalEvents, rankBusinesses, vaultHistory, type VaultEvent } from "../lib/lending";
 
 interface TillRow {
   till: string;
@@ -66,21 +66,22 @@ export function Businesses() {
     [],
   );
   if (!data) return <LoadState label="businesses" error={error} retry={refresh} />;
+  const { listed, hidden } = rankBusinesses(data);
   return (
     <div className="merchants">
-      <p>All shops registered with Mallow, including those without an advance. Your deposit funds the shared vault.</p>
+      <p>Shops registered with Mallow, including those without an advance. Your deposit funds the shared vault.</p>
       {data.length === 0 && <p>No shops yet.</p>}
       <table className="table">
         <thead>
           <tr>
-            <th>Till</th>
+            <th>Shop</th>
             <th>Orders</th>
             <th>Sales</th>
             <th>Refunded</th>
           </tr>
         </thead>
         <tbody>
-          {data.map((t) => (
+          {listed.map((t) => (
             <tr key={t.till}>
               <td>
                 <a title={t.till} href={EXPLORER_CONTRACT + t.till} target="_blank" rel="noreferrer">
@@ -94,7 +95,10 @@ export function Businesses() {
           ))}
         </tbody>
       </table>
-      <p className="muted small">All-time sales and refunds in test USDC.</p>
+      <p className="muted small">
+        All-time sales and refunds in test USDC.
+        {hidden > 0 && ` ${hidden} unnamed ${hidden === 1 ? "till" : "tills"} with no sales ${hidden === 1 ? "isn’t" : "aren’t"} listed.`}
+      </p>
     </div>
   );
 }
