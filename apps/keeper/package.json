@@ -1,5 +1,5 @@
 {
-  "name": "@tillfront/keeper",
+  "name": "@mallow/keeper",
   "version": "0.1.0",
   "private": true,
   "description": "Keeper bot: accounts for direct transfers to tills (sync) and moves idle balances into the yield pool (rebalance).",
@@ -11,7 +11,7 @@
   },
   "dependencies": {
     "@stellar/stellar-sdk": "17.4.0",
-    "@tillfront/till": "*"
+    "@mallow/till": "*"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Demo, TillTour } from "./TillTour";
+import { Logo } from "../components/Logo";
 import "./landing.css";
 import { Features } from "./Features";
 import { usePoll } from "../components/ui";
@@ -20,7 +21,7 @@ function Arrow({ diagonal = false }) {
 }
 
 function Brand() {
-  return <a href="#home" className="tf-brand"><img src="/mark.svg" alt="" />Tillfront</a>;
+  return <a href="#home" className="tf-brand"><Logo /></a>;
 }
 
 function Navigation({ play }: { play: () => void }) {
@@ -81,7 +82,7 @@ function PaymentNetwork() {
 
 function MerchantPreview() {
   return (
-    <div className="tf-photo" role="img" aria-label="A merchant holding a phone with an example Tillfront balance and recent sales">
+    <div className="tf-photo" role="img" aria-label="A merchant holding a phone with an example Mallow balance and recent sales">
       <div className="tf-photo-scene">
         <img src="/landing/checkout.webp" alt="" fetchPriority="high" />
         <div className="tf-display" aria-hidden="true">
@@ -93,7 +94,7 @@ function MerchantPreview() {
               <rect x="45" y="4" width="15" height="6" rx="1"/>
             </svg>
           </div>
-          <div className="tf-shop"><img src="/mark.svg" alt="" />Tillfront<span>JD</span></div>
+          <div className="tf-shop"><img src="/mark.svg" alt="" /><span>JD</span></div>
           <div className="tf-balance">
             <span>Till balance</span>
             <strong>$12,480.50</strong>
@@ -179,7 +180,7 @@ export function Home() {
         </div>
         <div className="tf-width">
           <Brand />
-          <a href="https://github.com/Prie2st/tillfront-app" title="View Tillfront on GitHub">GitHub <Arrow diagonal /></a>
+          <a href="https://github.com/Prie2st/mallow-app" title="View Mallow on GitHub">GitHub <Arrow diagonal /></a>
           <a href="https://dorahacks.io/hackathon/stellar-hacks-full-orbit/detail">Stellar Hacks <Arrow diagonal /></a>
           <button onClick={() => setPaused(!paused)}>{paused ? "Enable motion" : "Pause motion"}</button>
           <small>Testnet only · Apache-2.0</small>
@@ -347,12 +348,12 @@ function Lenders() {
 
 function Faq() {
   const questions = [
-    ["Can I use real money?", "Tillfront runs on Stellar testnet with test USDC. The contracts haven’t been audited. Use test funds only."],
+    ["Can I use real money?", "Mallow runs on Stellar testnet with test USDC. The contracts haven’t been audited. Use test funds only."],
     ["What does my customer need?", "A phone to scan the QR code. A passkey creates a wallet with Face ID, a fingerprint or Windows Hello. Customers can also use an existing Stellar wallet. Passkey network fees are sponsored."],
     ["Can my staff take payments?", "Pair a staff phone by QR to ring up sales. The phone holds no keys and can’t withdraw, refund or borrow. From your dashboard you can refund payments, print receipts and export sales as a CSV."],
     ["Can I show prices in local currency?", "Yes. Reflector exchange rates let you display prices in currencies including EUR, GBP, MXN and BRL. Payments settle in USDC on Stellar. Customers can also send test USDC from Base, Ethereum or Arbitrum through Circle CCTP."],
     ["What happens if sales slow down?", "A percentage of each sale repays your advance. Fewer sales mean smaller repayments, with no fixed schedule or late fees. A merchant who stops using the till may leave an unpaid balance. A write-off reduces the vault’s assets and blocks new advances for that till."],
-    ["Is Tillfront open source?", "Yes. The Soroban contracts, web app, API, indexer and deployment scripts are available on GitHub under the Apache 2.0 license."],
+    ["Is Mallow open source?", "Yes. The Soroban contracts, web app, API, indexer and deployment scripts are available on GitHub under the Apache 2.0 license."],
   ];
   return (
     <section className="tf-faq tf-width" id="faq" data-reveal="">

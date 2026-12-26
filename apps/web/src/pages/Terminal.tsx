@@ -7,7 +7,7 @@ import { saveCurrency, isCurrency } from "../lib/fx";
 import { shortAddr } from "../lib/money";
 import { tillInfo } from "../lib/tillinfo";
 
-const PAIRED = "tillfront.terminal";
+const PAIRED = "mallow.terminal";
 
 /** The till a staff phone was paired with, if any. */
 export const pairedTill = () => localStorage.getItem(PAIRED);
@@ -59,7 +59,7 @@ export function Terminal() {
       <Register tillId={tillId} />
       <p className="muted small" style={{ textAlign: "center" }}>
         This phone can take payments for the shop. It holds no keys and can't move money.{" "}
-        <Link to="/">About Tillfront</Link>
+        <Link to="/">About Mallow</Link>
       </p>
     </section>
   );

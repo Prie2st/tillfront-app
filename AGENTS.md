@@ -1,5 +1,7 @@
 # AGENTS.md
 
+Mallow was called Tillfront until December 2026. The contract crates and their `.wasm` files keep the old name on purpose: renaming a crate changes the compiled output, and this source must keep building to the `tillWasmHash` in `deployments/testnet.json`. Elsewhere the old name only appears where the code reads data saved before the rename (`rename.ts`, `passkeySession.ts`, `tables.ts`, store sign-in).
+
 ## Start the demo
 
 ```bash
@@ -24,10 +26,10 @@ One command, Node.js 22.13+ only. It installs dependencies, builds the contract 
 
 ```bash
 ./scripts/test.sh                                   # build wasm + all contract tests (needs Rust and the Stellar CLI)
-npm run build -w @tillfront/web                     # type-check + production build of the web app
-npm run typecheck -w @tillfront/server              # type-check the API
-npm test -w @tillfront/server                       # API tests (set TEST_DATABASE_URL and COMMERCE_TEST_DATABASE_URL to also run them on Postgres)
-npm test -w @tillfront/web                          # web unit tests
+npm run build -w @mallow/web                     # type-check + production build of the web app
+npm run typecheck -w @mallow/server              # type-check the API
+npm test -w @mallow/server                       # API tests (set TEST_DATABASE_URL and COMMERCE_TEST_DATABASE_URL to also run them on Postgres)
+npm test -w @mallow/web                          # web unit tests
 ```
 
 On Windows, if Rust paths get too long, set `CARGO_TARGET_DIR` to a short folder (e.g. `C:/rust-target`).

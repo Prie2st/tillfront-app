@@ -1,6 +1,6 @@
 [package]
 name = "tillfront-interfaces"
-description = "Shared types and cross-contract interfaces for Tillfront (incl. the subset of the Blend v2 pool interface we use)"
+description = "Shared types and cross-contract interfaces for Mallow (incl. the subset of the Blend v2 pool interface we use)"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

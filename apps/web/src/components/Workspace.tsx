@@ -1,10 +1,11 @@
 import { ErrorPopup } from "./ErrorPopup";
 import { useEffect, useLayoutEffect, useId, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { fromUnits } from "../lib/money";
+import { centsText, fromUnits } from "../lib/money";
 import { waitingCount } from "../lib/store";
 import { destinations, lenderView, type WorkspaceName } from "../lib/workspaces";
 import { Icon } from "./Icon";
+import { Logo } from "./Logo";
 
 export { Icon };
 
@@ -20,8 +21,7 @@ export function Select(props: ComponentProps<"select">) {
 function Brand() {
   return (
     <Link to="/" className="tf-brand">
-      <img src="/mark.svg" alt="" />
-      Tillfront
+      <Logo />
     </Link>
   );
 }
@@ -290,12 +290,12 @@ export function Amount({
       </div>
       {max !== undefined && (
         <div className="spread small">
-          <span className="muted">${fromUnits(max, 2, 7)} available</span>
+          <span className="muted" title={"$" + fromUnits(max, 2, 7)}>${centsText(max)} available</span>
           <button
             type="button"
             className="link"
             disabled={disabled || max <= 0n}
-            onClick={() => set(fromUnits(max, 2, 7).replaceAll(",", ""))}
+            onClick={() => set(centsText(max))}
           >
             Use full amount
           </button>

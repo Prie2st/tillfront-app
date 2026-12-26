@@ -34,7 +34,7 @@ export function ResetWallets() {
             <>
               <img src="/till-wallet.svg" alt="" width="164" height="134" />
               <h1>Reset wallet data</h1>
-              <p>Sign out of all Tillfront accounts and remove saved wallets from this browser. Close your other Tillfront tabs first.</p>
+              <p>Sign out of all Mallow accounts and remove saved wallets from this browser. Close your other Mallow tabs first.</p>
               <div className="choices">
                 <button className="primary big" disabled={busy || window.self !== window.top} onClick={() => setStep("confirm")}>
                   Reset this browser
@@ -59,7 +59,7 @@ export function ResetWallets() {
         </Dialog>
       )}
       {step === "error" && (
-        <ErrorPopup reason="We couldn’t clear all wallet data. Close other Tillfront tabs and try again." dismiss={() => setStep("start")} />
+        <ErrorPopup reason="We couldn’t clear all wallet data. Close other Mallow tabs and try again." dismiss={() => setStep("start")} />
       )}
     </>
   );

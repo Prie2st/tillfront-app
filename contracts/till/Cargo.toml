@@ -1,6 +1,6 @@
 [package]
 name = "tillfront-till"
-description = "Tillfront Till: one per merchant. Takes payments, splits advance repayments, earns yield on idle balance."
+description = "Mallow Till: one per merchant. Takes payments, splits advance repayments, earns yield on idle balance."
 version.workspace = true
 edition.workspace = true
 license.workspace = true

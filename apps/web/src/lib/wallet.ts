@@ -44,7 +44,7 @@ export async function connectExtension(): Promise<Wallet> {
   };
 }
 
-const demoKey = (role: Role) => `tillfront.demo.${role}`;
+const demoKey = (role: Role) => `mallow.demo.${role}`;
 
 export function demoWallet(role: Role): Wallet {
   let secret = localStorage.getItem(demoKey(role));
@@ -81,7 +81,7 @@ export function forgetDemoWallet(role: Role) {
   localStorage.removeItem(demoKey(role));
 }
 
-const sessionKey = (role: Role) => `tillfront.session.${role}`;
+const sessionKey = (role: Role) => `mallow.session.${role}`;
 export function rememberChoice(role: Role, kind: Wallet["kind"] | null) {
   if (kind) localStorage.setItem(sessionKey(role), kind);
   else localStorage.removeItem(sessionKey(role));

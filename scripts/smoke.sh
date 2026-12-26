@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # End-to-end run of the whole product on a deployed network, printing a link
 # for every transaction. Uses stellar CLI identities:
-#   ADMIN (default tillfront-admin), LP, CUSTOMER, MERCHANT (default: see below).
+#   ADMIN (default mallow-admin), LP, CUSTOMER, MERCHANT (default: see below).
 # Requires LP and CUSTOMER to hold the deployment's token, and MERCHANT to
 # have a trustline to it (classic assets) so it can receive the advance.
 #
@@ -10,10 +10,16 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 NETWORK="${NETWORK:-testnet}"
-ADMIN="${ADMIN:-tillfront-admin}"
+# Identities created before the rename are called tillfront-admin.
+if [ -z "${ADMIN:-}" ]; then
+  ADMIN=mallow-admin
+  if ! stellar keys address mallow-admin >/dev/null 2>&1 && stellar keys address tillfront-admin >/dev/null 2>&1; then
+    ADMIN=tillfront-admin
+  fi
+fi
 LP="${LP:-$ADMIN}"
 CUSTOMER="${CUSTOMER:-$ADMIN}"
-MERCHANT="${MERCHANT:-tillfront-merchant}"
+MERCHANT="${MERCHANT:-mallow-merchant}"
 DEP="deployments/$NETWORK.json"
 U=10000000 # 1 USDC (7 decimals)
 

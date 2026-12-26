@@ -1,3 +1,5 @@
+import { Logo } from "../components/Logo";
+import { useTitle } from "../lib/title";
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { QRCodeSVG } from "qrcode.react";
@@ -39,6 +41,7 @@ export function Storefront() {
     30000,
     [slug],
   );
+  useTitle(data?.slug === slug ? data.found?.name : null);
   if (!data || data.slug !== slug)
     return (
       <div className="public-shop">
@@ -274,8 +277,7 @@ function Browse({ shop, stale, refresh }: { shop: Shop; stale: boolean; refresh:
       )}
       <footer className="shop-footer">
         <Link to="/">
-          <img src="/mark.svg" alt="" width="20" height="20" />
-          Powered by Tillfront
+          Powered by <Logo />
         </Link>
       </footer>
       {count > 0 && (
@@ -462,6 +464,7 @@ export function OrderLines({ order }: { order: Order }) {
 export function StoreCheckout() {
   const { till = "", key = "" } = useParams();
   const { data, error, refresh } = usePurchase(till, key);
+  useTitle(data?.found && "Order " + orderNumber(data.found.order) + " · " + data.found.name);
   const nav = useNavigate();
   const expires = data?.found?.order.expires;
   const [now, tick] = useState(Date.now);

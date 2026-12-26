@@ -1,7 +1,7 @@
-import { Client as TillClient } from "@tillfront/till";
-import { Client as CapitalClient } from "@tillfront/capital";
-import { Client as FactoryClient } from "@tillfront/factory";
-import { Client as SwapClient } from "@tillfront/usdc-swap";
+import { Client as TillClient } from "@mallow/till";
+import { Client as CapitalClient } from "@mallow/capital";
+import { Client as FactoryClient } from "@mallow/factory";
+import { Client as SwapClient } from "@mallow/usdc-swap";
 import type { contract } from "@stellar/stellar-sdk";
 import { DEPLOYMENT, NETWORK_PASSPHRASE, RPC_URL } from "./config";
 import type { Wallet } from "./wallet";

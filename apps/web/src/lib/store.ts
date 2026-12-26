@@ -25,7 +25,7 @@ export const photoUrl = (photo: string) => "/api/commerce/photo/" + photo;
 export const shopUrl = (slug: string) => "/s/" + encodeURIComponent(slug);
 export const orderUrl = (till: string, key: string) => "/buy/" + till + "/" + key;
 export const orderNumber = (order: Order) => "#" + order.id.slice(-6);
-export const storeKey = (till: string) => "tillfront.cart." + till;
+export const storeKey = (till: string) => "mallow.cart." + till;
 export function status(order: Order) {
   const p = order.payment;
   if (!p) return order.expires > Date.now() ? "Awaiting payment" : "Expired";
@@ -38,6 +38,16 @@ export function status(order: Order) {
 /** Paid orders the merchant still has to prepare. */
 export const waitingOrders = (orders: Order[]) => orders.filter((o) => ["Paid", "Check stock"].includes(status(o))).length;
 export const waitingCount = signal(0);
+/** Updates the count, if this tab may already read the shop's orders. */
+export async function countWaiting(wallet: Wallet) {
+  const session = sessionFor(wallet);
+  if (!session) return;
+  try {
+    waitingCount.set(waitingOrders((await request<{ orders: Order[] }>("/manage", "GET", undefined, session)).orders));
+  } catch (e) {
+    if (e instanceof StoreError && e.status === 401) endSession(wallet);
+  }
+}
 /** Register sales use a timestamp as their id. Storefront ids start above any of those. */
 export const isStoreOrder = (id: bigint) => id >= 1_000_000_000_000_000n;
 export class StoreError extends Error {
@@ -105,7 +115,7 @@ export function restoreCart(till: string, order: Order) {
 // Kept for this browser tab, so a reload doesn't ask for another approval.
 // It still needs the same wallet to be open. Disconnecting ends it.
 const sessions = new WeakMap<Wallet, string>();
-const sessionKey = (w: Wallet) => "tillfront.store." + w.address;
+const sessionKey = (w: Wallet) => "mallow.store." + w.address;
 function savedSession(w: Wallet) {
   try {
     const session = sessionStorage.getItem(sessionKey(w));
@@ -159,7 +169,7 @@ export async function authorize(wallet: Wallet, till: string) {
       networkPassphrase: Networks.TESTNET,
       timebounds: { minTime: 0, maxTime: 0 },
     })
-      .addOperation(Operation.manageData({ name: "Tillfront store login", value: nonce }))
+      .addOperation(Operation.manageData({ name: "Mallow store login", value: nonce }))
       .build();
     signature = (await wallet.signTransaction(tx.toXDR(), { address, networkPassphrase: Networks.TESTNET }))
       .signedTxXdr;

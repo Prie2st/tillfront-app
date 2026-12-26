@@ -1,4 +1,4 @@
-// Tillfront demo API.
+// Mallow demo API.
 //
 // POST /api/faucet { address }  -> sends FAUCET_AMOUNT of the deployment's test
 //   token from the FAUCET_SECRET account. Testnet only, rate limited per address.
@@ -268,6 +268,6 @@ if (!onVercel) {
   const port = Number(env.PORT ?? 8787);
   serve({ fetch: app.fetch, port });
   console.log(
-    `tillfront api on http://localhost:${port} (faucet ${faucet?.publicKey() ?? "disabled"}, sponsor ${sponsor?.publicKey() ?? "disabled"})`,
+    `mallow api on http://localhost:${port} (faucet ${faucet?.publicKey() ?? "disabled"}, sponsor ${sponsor?.publicKey() ?? "disabled"})`,
   );
 }

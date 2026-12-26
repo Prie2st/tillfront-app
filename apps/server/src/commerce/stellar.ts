@@ -30,13 +30,13 @@ export interface Ledger {
 }
 
 // Sequence zero makes this login envelope unusable as a ledger transaction.
-export function loginEnvelope(address: string, nonce: string) {
+export function loginEnvelope(address: string, nonce: string, name = "Mallow store login") {
   return new TransactionBuilder(new Account(address, "-1"), {
     fee: BASE_FEE,
     networkPassphrase: Networks.TESTNET,
     timebounds: { minTime: 0, maxTime: 0 },
   })
-    .addOperation(Operation.manageData({ name: "Tillfront store login", value: Buffer.from(nonce, "hex") }))
+    .addOperation(Operation.manageData({ name, value: Buffer.from(nonce, "hex") }))
     .build();
 }
 
@@ -67,11 +67,14 @@ export function commerceLedger(
     async verify(address, nonce, signed) {
       if (StrKey.isValidEd25519PublicKey(address)) {
         const tx = TransactionBuilder.fromXDR(signed, Networks.TESTNET);
-        const expected = loginEnvelope(address, nonce);
-        return (
-          Buffer.from(expected.hash()).equals(tx.hash()) &&
-          tx.signatures.some((s) => Keypair.fromPublicKey(address).verify(expected.hash(), s.signature))
-        );
+        // Pages opened before the rename still sign the old name.
+        return ["Mallow store login", "Tillfront store login"].some((name) => {
+          const hash = loginEnvelope(address, nonce, name).hash();
+          return (
+            Buffer.from(hash).equals(tx.hash()) &&
+            tx.signatures.some((s) => Keypair.fromPublicKey(address).verify(hash, s.signature))
+          );
+        });
       }
       // A smart account authenticates a zero allowance for a one-time address.
       // Reconstruct the invocation here and require the RPC to enforce its auth.

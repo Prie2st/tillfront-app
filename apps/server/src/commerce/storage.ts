@@ -2,11 +2,12 @@ import { DatabaseSync } from "node:sqlite";
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { Pool } from "pg";
+import { tablePrefix } from "../tables.js";
 
 // Documents are scoped to a deployment. Keep images out of the catalogue
 // record so changing an item's availability never rewrites every photo.
-const schema = `
-  CREATE TABLE IF NOT EXISTS tillfront_commerce (
+const schema = (t: string) => `
+  CREATE TABLE IF NOT EXISTS ${t}_commerce (
     scope text NOT NULL, bucket text NOT NULL, id text NOT NULL, body text NOT NULL,
     PRIMARY KEY (scope, bucket, id)
   )`;
@@ -16,9 +17,10 @@ export class Records {
   constructor(
     private scope: string,
     private query: Query,
+    private t = "mallow",
   ) {}
   async get<T>(bucket: string, id: string): Promise<T | null> {
-    const [row] = await this.query("SELECT body FROM tillfront_commerce WHERE scope=? AND bucket=? AND id=?", [
+    const [row] = await this.query(`SELECT body FROM ${this.t}_commerce WHERE scope=? AND bucket=? AND id=?`, [
       this.scope,
       bucket,
       id,
@@ -26,7 +28,7 @@ export class Records {
     return row ? JSON.parse(row.body) : null;
   }
   async all<T>(bucket: string): Promise<T[]> {
-    const rows = await this.query("SELECT body FROM tillfront_commerce WHERE scope=? AND bucket=?", [
+    const rows = await this.query(`SELECT body FROM ${this.t}_commerce WHERE scope=? AND bucket=?`, [
       this.scope,
       bucket,
     ]);
@@ -34,13 +36,13 @@ export class Records {
   }
   async put(bucket: string, id: string, data: unknown) {
     await this.query(
-      `INSERT INTO tillfront_commerce(scope,bucket,id,body) VALUES(?,?,?,?)
+      `INSERT INTO ${this.t}_commerce(scope,bucket,id,body) VALUES(?,?,?,?)
       ON CONFLICT(scope,bucket,id) DO UPDATE SET body=excluded.body`,
       [this.scope, bucket, id, JSON.stringify(data)],
     );
   }
   async remove(bucket: string, id: string) {
-    await this.query("DELETE FROM tillfront_commerce WHERE scope=? AND bucket=? AND id=?", [
+    await this.query(`DELETE FROM ${this.t}_commerce WHERE scope=? AND bucket=? AND id=?`, [
       this.scope,
       bucket,
       id,
@@ -48,13 +50,13 @@ export class Records {
   }
   async claim(bucket: string, id: string, value: string) {
     const rows = await this.query(
-      "INSERT INTO tillfront_commerce(scope,bucket,id,body) VALUES(?,?,?,?) ON CONFLICT DO NOTHING RETURNING body",
+      `INSERT INTO ${this.t}_commerce(scope,bucket,id,body) VALUES(?,?,?,?) ON CONFLICT DO NOTHING RETURNING body`,
       [this.scope, bucket, id, JSON.stringify(value)],
     );
     return rows.length === 1;
   }
   async pruneAccess() {
-    await this.query("DELETE FROM tillfront_commerce WHERE scope=? AND bucket='access' AND id<?", [
+    await this.query(`DELETE FROM ${this.t}_commerce WHERE scope=? AND bucket='access' AND id<?`, [
       this.scope,
       Date.now().toString(),
     ]);
@@ -66,6 +68,7 @@ export class CommerceDB {
   private file?: DatabaseSync;
   private queue = Promise.resolve();
   private ready = false;
+  private t = "mallow";
   constructor(
     private scope: string,
     url?: string,
@@ -82,7 +85,11 @@ export class CommerceDB {
     } else if (path) {
       if (path !== ":memory:") mkdirSync(dirname(path), { recursive: true });
       this.file = new DatabaseSync(path);
-      this.file.exec("PRAGMA busy_timeout=5000; PRAGMA journal_mode=WAL;" + schema);
+      this.file.exec("PRAGMA busy_timeout=5000; PRAGMA journal_mode=WAL;");
+      const has = this.file.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?");
+      if (has.get("tillfront_commerce") && !has.get("mallow_commerce"))
+        this.file.exec("ALTER TABLE tillfront_commerce RENAME TO mallow_commerce");
+      this.file.exec(schema(this.t));
     }
   }
   async close() {
@@ -98,8 +105,9 @@ export class CommerceDB {
       try {
         await c.query("BEGIN");
         if (!this.ready) {
-          await c.query("SELECT pg_advisory_xact_lock(hashtext('tillfront_commerce_schema'))");
-          await c.query(schema);
+          await c.query("SELECT pg_advisory_xact_lock(hashtext('mallow_commerce_schema'))");
+          this.t = await tablePrefix((sql) => c.query(sql), ["commerce"]);
+          await c.query(schema(this.t));
         }
         await c.query("SELECT pg_advisory_xact_lock(hashtext($1))", [this.scope + key]);
         const result = await fn(
@@ -111,7 +119,7 @@ export class CommerceDB {
                 args,
               )
             ).rows;
-          }),
+          }, this.t),
         );
         await c.query("COMMIT");
         this.ready = true;

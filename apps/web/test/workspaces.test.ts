@@ -7,7 +7,7 @@ import { historyLimit, percentage, positionTotals, type VaultEvent } from "../sr
 const saved = (items: Record<string, string>) => ({ getItem: (key: string) => items[key] ?? null });
 
 test("both workspaces restore the same active wallet, regardless of the requested view", () => {
-  const legacy = { "tillfront.session.merchant": "demo", "tillfront.session.lender": "passkey" };
+  const legacy = { "mallow.session.merchant": "demo", "mallow.session.lender": "passkey" };
   assert.equal(initialSlot("/lend", saved(legacy)), "lender");
   assert.equal(initialSlot("/merchant", saved(legacy)), "merchant");
   for (const path of ["/merchant", "/lend", "/app"]) {
@@ -17,9 +17,9 @@ test("both workspaces restore the same active wallet, regardless of the requeste
 });
 
 test("a single existing business wallet is reused without selecting customer credentials", () => {
-  assert.equal(initialSlot("/app", saved({ "tillfront.session.lender": "passkey" })), "lender");
-  assert.equal(initialSlot("/lend", saved({ "tillfront.demo.merchant": "present" })), "merchant");
-  assert.equal(initialSlot("/app", saved({ [activeSlotKey]: "customer", "tillfront.session.customer": "demo" })), "merchant");
+  assert.equal(initialSlot("/app", saved({ "mallow.session.lender": "passkey" })), "lender");
+  assert.equal(initialSlot("/lend", saved({ "mallow.demo.merchant": "present" })), "merchant");
+  assert.equal(initialSlot("/app", saved({ [activeSlotKey]: "customer", "mallow.session.customer": "demo" })), "merchant");
 });
 
 test("only recognized workspace destinations and views are restored", () => {

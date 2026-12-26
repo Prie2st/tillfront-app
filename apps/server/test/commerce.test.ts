@@ -53,8 +53,8 @@ async function fixture(t: TestContext) {
     return j;
   }
   const challenge = async (id = till) => (await send("/challenge", { address, till: id })).challenge as string;
-  function sign(value: string, key = merchant) {
-    const tx = loginEnvelope(address, value.slice(13));
+  function sign(value: string, key = merchant, name?: string) {
+    const tx = loginEnvelope(address, value.slice(13), name);
     tx.sign(key);
     return { challenge: value, signature: tx.toXDR() };
   }
@@ -96,6 +96,9 @@ test("owner proof is bound to the merchant and till, single use and revocable", 
   await f.send("/session", proof, 401);
   await f.send("/session", undefined, 200, "DELETE");
   await f.send("/manage", undefined, 401);
+  // Pages loaded before the rename to Mallow sign the previous name.
+  await f.send("/session", f.sign(await f.challenge(), undefined, "Tillfront store login"));
+  await f.send("/session", f.sign(await f.challenge(), undefined, "Another login"), 403);
 });
 
 test("drafts and hidden products are private, stale edits and invalid quantities are rejected", async (t) => {

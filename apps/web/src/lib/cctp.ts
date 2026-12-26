@@ -305,7 +305,7 @@ interface Pending {
   txHash: string;
   chainKey: SourceChain["key"];
 }
-const pendingKey = (recipient: string) => `tillfront.cctp.${recipient}`;
+const pendingKey = (recipient: string) => `mallow.cctp.${recipient}`;
 export function savePending(recipient: string, p: Pending) {
   localStorage.setItem(pendingKey(recipient), JSON.stringify(p));
 }

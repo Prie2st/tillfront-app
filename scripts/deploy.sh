@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Deploys Tillfront to a Stellar network and writes deployments/<network>.json.
+# Deploys Mallow to a Stellar network and writes deployments/<network>.json.
 #
 # Usage:
 #   YIELD=blend ./scripts/deploy.sh   # use the real Blend testnet pool and its USDC
@@ -7,7 +7,7 @@
 #
 # Environment (all optional):
 #   NETWORK       testnet (default)
-#   ADMIN         stellar CLI identity used as deployer/admin (default: tillfront-admin)
+#   ADMIN         stellar CLI identity used as deployer/admin (default: mallow-admin)
 #   PERIOD_SECS   length of one sales period (default 3600 = 1 hour, so the
 #                 advance flow can be demoed in a day; production would use 604800)
 #   BLEND_POOL / BLEND_USDC   override the Blend addresses read from blend-utils
@@ -15,12 +15,18 @@
 #   CCTP          on testnet, 1 (default) also runs scripts/deploy-cctp.sh; 0 skips it
 #
 # Creating and funding the admin identity is a separate, explicit step:
-#   stellar keys generate tillfront-admin --network testnet --fund
+#   stellar keys generate mallow-admin --network testnet --fund
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 NETWORK="${NETWORK:-testnet}"
-ADMIN="${ADMIN:-tillfront-admin}"
+# Identities created before the rename are called tillfront-admin.
+if [ -z "${ADMIN:-}" ]; then
+  ADMIN=mallow-admin
+  if ! stellar keys address mallow-admin >/dev/null 2>&1 && stellar keys address tillfront-admin >/dev/null 2>&1; then
+    ADMIN=tillfront-admin
+  fi
+fi
 YIELD="${YIELD:-blend}"
 PERIOD_SECS="${PERIOD_SECS:-3600}"
 # Reflector fiat exchange rates (SEP-40, base USD) on testnet.
@@ -67,7 +73,7 @@ else
     --asset "TUSDC:$ADMIN_ADDR" 2>/dev/null || stellar contract id asset --network "$NETWORK" --asset "TUSDC:$ADMIN_ADDR")
   say "Deploying mock Blend pool"
   POOL=$(stellar contract deploy --network "$NETWORK" --source-account "$ADMIN" \
-    --wasm wasm/tillfront_mock_blend.wasm --alias tillfront-mock-blend \
+    --wasm wasm/tillfront_mock_blend.wasm --alias mallow-mock-blend \
     -- --admin "$ADMIN_ADDR" --asset "$TOKEN")
   TOKEN_KIND="own-test-usdc"
 fi
@@ -76,7 +82,7 @@ echo "token=$TOKEN pool=$POOL"
 # ------------------------------------------------------------------ contracts
 say "Deploying Capital vault"
 CAPITAL=$(stellar contract deploy --network "$NETWORK" --source-account "$ADMIN" \
-  --wasm wasm/tillfront_capital.wasm --alias tillfront-capital \
+  --wasm wasm/tillfront_capital.wasm --alias mallow-capital \
   -- --admin "$ADMIN_ADDR" --token "$TOKEN" --config "$CAPITAL_CONFIG")
 echo "capital=$CAPITAL"
 
@@ -88,7 +94,7 @@ say "Deploying Factory"
 FACTORY_CONFIG=$(printf '{"till_wasm_hash":"%s","token":"%s","capital":"%s","pool":"%s","period_secs":%s}' \
   "$TILL_HASH" "$TOKEN" "$CAPITAL" "$POOL" "$PERIOD_SECS")
 FACTORY=$(stellar contract deploy --network "$NETWORK" --source-account "$ADMIN" \
-  --wasm wasm/tillfront_factory.wasm --alias tillfront-factory \
+  --wasm wasm/tillfront_factory.wasm --alias mallow-factory \
   -- --admin "$ADMIN_ADDR" --config "$FACTORY_CONFIG")
 echo "factory=$FACTORY"
 

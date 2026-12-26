@@ -1,20 +1,19 @@
 import { IndexedDBStorage, type StoredSession } from "smart-account-kit";
 import type { Role } from "./wallet";
 
-const databases: Record<Role, string> = {
-  merchant: "tillfront.passkey.merchant",
-  customer: "tillfront.passkey.customer",
-  lender: "tillfront.passkey.lender",
-};
+const roles: Role[] = ["merchant", "customer", "lender"];
+const database = (role: Role) => "mallow.passkey." + role;
+/** Where sessions were kept before the rename from Tillfront. */
+const oldDatabase = (role: Role) => "tillfront.passkey." + role;
 
 // The SDK has one current session per database. Keep verified credentials in
 // its usual store, but don't let a checkout replace the merchant's session.
 export class PasskeyStorage extends IndexedDBStorage {
   private sessions: IndexedDBStorage;
 
-  constructor(role: Role, private remember = true) {
+  constructor(private role: Role, private remember = true) {
     super();
-    this.sessions = new IndexedDBStorage(databases[role]);
+    this.sessions = new IndexedDBStorage(database(role));
   }
 
   override getSession() {
@@ -29,10 +28,25 @@ export class PasskeyStorage extends IndexedDBStorage {
     return this.sessions.clearSession();
   }
 
+  private async adoptOldSession() {
+    const old = new IndexedDBStorage(oldDatabase(this.role));
+    try {
+      const session = await old.getSession();
+      if (session) await this.sessions.saveSession(session);
+    } finally {
+      await old.close();
+    }
+    await IndexedDBStorage.deleteDatabase(oldDatabase(this.role)).catch(() => {});
+  }
+
   // Carry over a matching pre-upgrade session without extending its lifetime.
   // The SDK must still verify the wallet on Stellar before it can be opened.
   async canRestore(address: string) {
     let session = await this.getSession();
+    if (!session) {
+      await this.adoptOldSession();
+      session = await this.getSession();
+    }
     if (!session) {
       const legacy = await super.getSession();
       if (!legacy || legacy.contractId !== address) return false;
@@ -54,7 +68,7 @@ export class PasskeyStorage extends IndexedDBStorage {
 }
 
 export async function clearPasskeySessions() {
-  for (const name of Object.values(databases)) {
+  for (const name of roles.flatMap((role) => [database(role), oldDatabase(role)])) {
     const sessions = new IndexedDBStorage(name);
     try {
       await sessions.clearSession();

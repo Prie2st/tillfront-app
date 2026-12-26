@@ -1,6 +1,6 @@
 [package]
 name = "tillfront-capital"
-description = "Tillfront Capital vault: lenders deposit stablecoins, merchants get cash advances repaid from their sales."
+description = "Mallow Capital vault: lenders deposit stablecoins, merchants get cash advances repaid from their sales."
 version.workspace = true
 edition.workspace = true
 license.workspace = true

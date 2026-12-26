@@ -5,6 +5,9 @@
   "buildCommand": "cd ../.. && npm run build:clients && npx --no-install tsc -p apps/server --outDir apps/server/dist",
   "outputDirectory": "dist",
   "crons": [{ "path": "/api/indexer", "schedule": "17 3 * * *" }],
+  "headers": [
+    { "source": "/.well-known/webauthn", "headers": [{ "key": "Content-Type", "value": "application/json" }] }
+  ],
   "rewrites": [
     { "source": "/api/:path*", "destination": "/api/handler" },
     { "source": "/((?!api/|assets/).*)", "destination": "/index.html" }

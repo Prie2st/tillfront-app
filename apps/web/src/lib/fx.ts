@@ -56,10 +56,10 @@ export function formatLocal(units: bigint, cur: Currency, usdPerUnit: number): s
 
 /** Merchant's chosen display currency, kept in this browser per till. */
 export function savedCurrency(tillId: string): Currency | null {
-  const c = localStorage.getItem(`tillfront.cur.${tillId}`);
+  const c = localStorage.getItem(`mallow.cur.${tillId}`);
   return isCurrency(c) ? c : null;
 }
 export function saveCurrency(tillId: string, cur: Currency | null) {
-  if (cur) localStorage.setItem(`tillfront.cur.${tillId}`, cur);
-  else localStorage.removeItem(`tillfront.cur.${tillId}`);
+  if (cur) localStorage.setItem(`mallow.cur.${tillId}`, cur);
+  else localStorage.removeItem(`mallow.cur.${tillId}`);
 }

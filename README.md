@@ -1,20 +1,22 @@
-# Tillfront
+<img src="docs/logo.svg" alt="" width="72">
 
-**Tillfront turns a shop’s sales history into working capital on Stellar.**
+# Mallow
+
+**Mallow turns a shop’s sales history into working capital on Stellar.**
 
 A café can share its storefront, take payments at the counter and accept online orders through the same till. When the café needs to restock, it can borrow against recent sales. The till repays the advance a little at a time as customers pay.
 
-**[Order from Orbit Café](https://stellarhacks-six.vercel.app/s/orbit-cafe)** · [Open a merchant till](https://stellarhacks-six.vercel.app/merchant) · [Explore the lending vault](https://stellarhacks-six.vercel.app/lend) · [Visit Tillfront](https://stellarhacks-six.vercel.app)
+**[Order from Orbit Café](https://mallowpay.vercel.app/s/orbit-cafe)** · [Open a merchant till](https://mallowpay.vercel.app/merchant) · [Explore the lending vault](https://mallowpay.vercel.app/lend) · [Visit Mallow](https://mallowpay.vercel.app)
 
 Built for [Stellar Hacks: Full Orbit](https://dorahacks.io/hackathon/stellar-hacks-full-orbit/detail). **Stellar testnet only.** The demo uses free test USDC. No real charges or physical pickup.
 
-[![Orbit Café’s live catalogue with a flat white, butter croissant and iced matcha](docs/screenshots/cover.png)](https://stellarhacks-six.vercel.app/s/orbit-cafe)
+[![Orbit Café’s live catalogue with a flat white, butter croissant and iced matcha](docs/screenshots/cover.png)](https://mallowpay.vercel.app/s/orbit-cafe)
 
 ## Walkthrough for judges
 
 ### Buy a coffee and a croissant
 
-1. Open [Orbit Café](https://stellarhacks-six.vercel.app/s/orbit-cafe). Tap **+** on **Flat white** ($3.50) and **Butter croissant** ($2.50).
+1. Open [Orbit Café](https://mallowpay.vercel.app/s/orbit-cafe). Tap **+** on **Flat white** ($3.50) and **Butter croissant** ($2.50).
 2. Open **View cart** and check the **$6.00** subtotal. Choose **Checkout** to pay on this device. You can also show a QR code and pay on a phone.
 3. Choose **Try the demo** for a browser wallet. If your balance is low, tap **Add $25 in test USDC** and wait for the balance to update. No extension or account setup is required.
 4. Choose a **10%** tip, then **Pay $6.60**. When the order says **Paid**, open **View receipt → Payment details → Payment transaction** to verify it on Stellar.
@@ -23,9 +25,9 @@ Built for [Stellar Hacks: Full Orbit](https://dorahacks.io/hackathon/stellar-hac
 | --- | --- | --- |
 | ![Two products totaling $6.00](docs/screenshots/cart.png) | ![Paid order with a $0.60 tip](docs/screenshots/paid.png) | ![Receipt with the Stellar transaction link](docs/screenshots/receipt.png) |
 
-**Want to try a passkey?** In a fresh browser, choose **Continue with passkey** at checkout. Your device approves the payment and Tillfront covers the network fee.
+**Want to try a passkey?** In a fresh browser, choose **Continue with passkey** at checkout. Your device approves the payment and Mallow covers the network fee.
 
-**Short on time?** Compare [receipt #075359](https://stellarhacks-six.vercel.app/receipt/CDXYHQHOXNGENKPCGXL2FLFCPSRBXQXO2AKPGESZ2GMHZW4PXZZGRAGF/1033368970075359) with its [Stellar transaction](https://stellar.expert/explorer/testnet/tx/3d6c21ea58f7515c134ef7921be0a655193c3ea423179455b77d86744a2e6877) and [the café’s till contract](https://stellar.expert/explorer/testnet/contract/CDXYHQHOXNGENKPCGXL2FLFCPSRBXQXO2AKPGESZ2GMHZW4PXZZGRAGF). These screenshots follow that same order. Your purchase will have its own number.
+**Short on time?** Compare [receipt #075359](https://mallowpay.vercel.app/receipt/CDXYHQHOXNGENKPCGXL2FLFCPSRBXQXO2AKPGESZ2GMHZW4PXZZGRAGF/1033368970075359) with its [Stellar transaction](https://stellar.expert/explorer/testnet/tx/3d6c21ea58f7515c134ef7921be0a655193c3ea423179455b77d86744a2e6877) and [the café’s till contract](https://stellar.expert/explorer/testnet/contract/CDXYHQHOXNGENKPCGXL2FLFCPSRBXQXO2AKPGESZ2GMHZW4PXZZGRAGF). These screenshots follow that same order. Your purchase will have its own number.
 
 ### See the merchant side
 
@@ -35,7 +37,7 @@ Only the café owner can manage Orbit Café. Here’s what the merchant saw afte
 
 [View the completed order](docs/screenshots/orders.png) · [View the till balance](docs/screenshots/merchant.png)
 
-To try this yourself, open the [merchant dashboard](https://stellarhacks-six.vercel.app/merchant), choose **Try the demo** and **Open my till**.
+To try this yourself, open the [merchant dashboard](https://mallowpay.vercel.app/merchant), choose **Try the demo** and **Open my till**.
 
 - **At the counter**, choose **New sale**, enter an amount and open the payment link or scan the QR code. After paying, find the sale in **Activity** to issue a refund.
 - **Online**, open **Store → Manage store**, create a shop, add a product and publish. Buy it in a second browser. Use **Orders** to mark it ready and complete pickup. **Analytics** counts catalogue orders, including those paid by QR. Keypad sales appear in **Activity**.
@@ -44,7 +46,7 @@ To try this yourself, open the [merchant dashboard](https://stellarhacks-six.ver
 
 Choose **Seller workspace → Lender workspace** above the navigation to keep the same wallet. Under **Portfolio**, try a deposit and inspect **Earnings**. **Activity** separates your transactions from the vault’s activity.
 
-You can also open the [lending vault](https://stellarhacks-six.vercel.app/lend) and inspect **Businesses** and **Activity** without connecting a wallet. Lenders deposit test USDC for shares in the vault. The vault funds advances and collects fees as shops repay. [See the vault screenshot](docs/screenshots/vault.png).
+You can also open the [lending vault](https://mallowpay.vercel.app/lend) and inspect **Businesses** and **Activity** without connecting a wallet. Lenders deposit test USDC for shares in the vault. The vault funds advances and collects fees as shops repay. [See the vault screenshot](docs/screenshots/vault.png).
 
 On the [live deployment](deployments/testnet.json), a shop needs sales in at least two of the last four hourly periods to qualify. An eligible shop can draw up to half its recent sales, subject to available cash and a 5,000 USDC cap.
 
@@ -89,12 +91,12 @@ The live demo supports direct and QR checkout, tips, receipts, refunds, pickup t
 With Node.js 22.13 or newer installed, run the following from a terminal.
 
 ```bash
-git clone https://github.com/Prie2st/tillfront-app.git
-cd tillfront-app
+git clone https://github.com/Prie2st/mallow-app.git
+cd mallow-app
 npm run demo
 ```
 
-Open the printed URL. The script installs dependencies, builds the contract clients, prepares a testnet account and starts the API and web app. The local catalogue starts empty. Use the [hosted shop](https://stellarhacks-six.vercel.app/s/orbit-cafe) for the six-product demo or [create a local store](docs/technical-guide.md#try-a-storefront).
+Open the printed URL. The script installs dependencies, builds the contract clients, prepares a testnet account and starts the API and web app. The local catalogue starts empty. Use the [hosted shop](https://mallowpay.vercel.app/s/orbit-cafe) for the six-product demo or [create a local store](docs/technical-guide.md#try-a-storefront).
 
 [Build and test the contracts](docs/technical-guide.md#build-and-test-the-contracts) · [Deployment and setup guide](docs/technical-guide.md#how-to-run)
 

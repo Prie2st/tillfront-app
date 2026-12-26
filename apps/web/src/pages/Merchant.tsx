@@ -4,8 +4,9 @@ import { Register } from "./Sale";
 import { MerchantStore } from "./MerchantStore";
 import { Icon, Dialog, LoadState } from "../components/Workspace";
 import { Line, MoneyDialog, exact } from "../components/Actions";
-import { useEffect, useState } from "react";
-import { endSession, request, sessionFor, StoreError, waitingOrders, waitingCount, type Order } from "../lib/store";
+import { useState } from "react";
+import { authorize, countWaiting, request, sessionFor, StoreError, waitingCount } from "../lib/store";
+import { stage, tookCancel } from "../lib/approval";
 
 import { tillHistory } from "../lib/tillinfo";
 import { ActionStatus, Progress, useAction, usePoll } from "../components/ui";
@@ -18,11 +19,21 @@ import { ActivityCard, ShopCard } from "../components/MerchantExtras";
 import { Local } from "../components/Local";
 import { savedCurrency } from "../lib/fx";
 
+// A merchant has one till for good, so look it up once.
+const tills = new Map<string, string>();
+async function findTill(merchant: string) {
+  const known = tills.get(merchant);
+  if (known) return known;
+  const id = (await factory().till_of({ merchant })).result;
+  if (id) tills.set(merchant, id);
+  return id;
+}
+
 export function Merchant() {
   const wallet = useOutletContext<Wallet>();
   const [query] = useSearchParams();
   const { data, error, refresh } = usePoll(
-    async () => ({ id: (await factory().till_of({ merchant: wallet.address })).result }),
+    async () => ({ id: await findTill(wallet.address) }),
     15000,
     [wallet.address],
   );
@@ -30,21 +41,9 @@ export function Merchant() {
   const view = query.get("view");
   const hasTill = !!data?.id;
   // The store screen keeps this count itself.
-  useEffect(() => {
-    if (!hasTill || view === "store") return;
-    async function count() {
-      const session = sessionFor(wallet);
-      if (!session) return;
-      try {
-        waitingCount.set(waitingOrders((await request<{ orders: Order[] }>("/manage", "GET", undefined, session)).orders));
-      } catch (e) {
-        if (e instanceof StoreError && e.status === 401) endSession(wallet);
-      }
-    }
-    void count();
-    const timer = setInterval(count, 30_000);
-    return () => clearInterval(timer);
-  }, [wallet, hasTill, view]);
+  usePoll(async () => {
+    if (hasTill && view !== "store") await countWaiting(wallet);
+  }, 30_000, [wallet, hasTill, view]);
   if (!data) return <LoadState label="your till" error={error} retry={refresh} />;
   if (!data.id)
     return (
@@ -123,7 +122,7 @@ function Dashboard({ wallet, tillId }: { wallet: Wallet; tillId: string }) {
         wallet: walletBal,
       };
     },
-    6000,
+    10000,
     [tillId],
   );
 
@@ -184,7 +183,7 @@ function Dashboard({ wallet, tillId }: { wallet: Wallet; tillId: string }) {
             {tab === "Overview" ? (
               <>
                 <SalesToday tillId={tillId} />
-                <OrderQueue wallet={wallet} />
+                <OrderQueue wallet={wallet} tillId={tillId} />
                 <Line icon="till" label="Available in your till" hint="Ready to withdraw">
                   {usd(s.idle)}
                 </Line>
@@ -305,9 +304,37 @@ function SalesToday({ tillId }: { tillId: string }) {
   );
 }
 
-function OrderQueue({ wallet }: { wallet: Wallet }) {
+function OrderQueue({ wallet, tillId }: { wallet: Wallet; tillId: string }) {
   const waiting = waitingCount.use();
-  if (!sessionFor(wallet)) return null;
+  const [busy, lock] = useState(false);
+  const [issue, warn] = useState("");
+  // Only sellers with an open shop have orders to look for.
+  const { data: shop } = usePoll(() => request<{ slug: string | null }>("/register/" + tillId), 300_000, [tillId]);
+  async function check() {
+    lock(true);
+    warn("");
+    try {
+      await authorize(wallet, tillId);
+      await countWaiting(wallet);
+    } catch (e) {
+      if (!tookCancel()) warn(e instanceof StoreError ? e.message : "We couldn’t check your orders. Try again.");
+    } finally {
+      stage.set(null);
+      lock(false);
+    }
+  }
+  if (!sessionFor(wallet)) {
+    if (!shop?.slug) return null;
+    return (
+      <>
+        <Line icon="orders" label="Orders to prepare"
+          hint={issue || "Confirm it’s you to see your shop’s orders"}>
+          <button className="link" disabled={busy} onClick={check}>{busy ? "Checking…" : "Check for new orders"}</button>
+        </Line>
+        {busy && <ActionStatus sending="Checking your orders…" />}
+      </>
+    );
+  }
   return (
     <Line icon="orders" label="Orders to prepare"
       hint={<Link className="link" to="/merchant?view=store&tab=Orders">View orders</Link>}>

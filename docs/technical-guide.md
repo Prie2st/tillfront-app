@@ -1,4 +1,4 @@
-# Tillfront technical guide
+# Mallow technical guide
 
 [Judge walkthrough](../README.md#walkthrough-for-judges) · [Architecture](../README.md#architecture) · [Testnet contracts](#on-testnet) · [Local setup](#how-to-run) · [Limitations](#honest-notes)
 
@@ -38,11 +38,33 @@ All contracts are Rust / Soroban SDK 30, in [`contracts/`](../contracts).
 
 **LP accounting:** `total_assets = cash in the vault + outstanding principal`. Repayments are split pro-rata into principal (turns receivable back into cash) and fee (new cash, raises the share price). LPs can withdraw up to the cash on hand.
 
+## Moving from Tillfront to Mallow
+
+Mallow was called Tillfront until December 2026.
+
+- **Addresses.** `mallowpay.vercel.app` is the main site. `stellarhacks-six.vercel.app` keeps working because demo wallets, carts and saved sessions belong to the address where they were made. Don't redirect it.
+- **Passkeys.** Each site lists the other in `/.well-known/webauthn`, so supporting browsers can use a passkey from either one. In the passkey step, choose **Use a passkey from …**. Old passkeys get a "Mallow" label the next time they are used, where the browser and password manager support it.
+- **Browser storage.** Saved keys move from `tillfront.*` to `mallow.*` when the page loads.
+- **Database.** The first production server to start renames the `tillfront_*` tables to `mallow_*` and leaves views under the old names. Preview deployments never move tables. A deployment from before the rename can still manage shops afterwards, but its payment indexer won't start. To roll back past the rename, first run:
+
+  ```sql
+  BEGIN;
+  DROP VIEW tillfront_commerce, tillfront_checkpoints, tillfront_tills, tillfront_events;
+  ALTER TABLE mallow_commerce RENAME TO tillfront_commerce;
+  ALTER TABLE mallow_checkpoints RENAME TO tillfront_checkpoints;
+  ALTER TABLE mallow_tills RENAME TO tillfront_tills;
+  ALTER TABLE mallow_events RENAME TO tillfront_events;
+  ALTER INDEX mallow_contract_events RENAME TO tillfront_contract_events;
+  COMMIT;
+  ```
+
+- **Contracts.** The deployed contracts are unchanged. Their crates keep the old name so this source still builds to the exact `tillWasmHash` in `deployments/testnet.json`.
+
 ## Passkeys and sponsored transactions
 
 Merchants, customers and lenders can all sign in with a **passkey**. [Smart Account Kit](https://github.com/kalepail/smart-account-kit) creates a smart-account wallet (a contract account) whose signer is the passkey, so there is no seed phrase. A contract account can't pay network fees, so the app sends its signed calls to our relayer ([`apps/server/src/relay.ts`](../apps/server/src/relay.ts)), which wraps them in a transaction paid by a sponsor account.
 
-With **Remember this browser for 30 days** checked, Tillfront reopens the wallet in the same browser profile after verifying it on Stellar. Each successful restore renews the 30-day session for that wallet. Transactions still require passkey approval. Uncheck this option on shared computers, use **Disconnect wallet** to end a session, or visit `/reset` to clear all saved wallets in this browser.
+With **Remember this browser for 30 days** checked, Mallow reopens the wallet in the same browser profile after verifying it on Stellar. Each successful restore renews the 30-day session for that wallet. Transactions still require passkey approval. Uncheck this option on shared computers, use **Disconnect wallet** to end a session, or visit `/reset` to clear all saved wallets in this browser.
 
 The relayer only sponsors calls to this deployment's contracts (token, vault, factory, tills checked by their on-chain code hash, the testnet USDC swap and Circle's CCTP forwarder) and the creation of smart-account wallets; anything else is refused. It is rate-limited per IP.
 
@@ -78,7 +100,7 @@ The public Stellar RPC keeps about seven days of contract events. The [indexer](
 2. Production runs a daily sync via Vercel Cron (scheduled in the 03:00 UTC hour). History requests also refresh the index. Monitor the ledger and cron results, and enable database backups. A failed database connection returns HTTP 503 without switching to temporary storage.
 3. If the next ledger has expired, indexing stops at the last complete window. Use an RPC with the missing range or restore a more recent complete backup before retrying. Never advance the checkpoint past missing events.
 
-**Locally**, the API defaults to a SQLite file with continuous polling. For the PostgreSQL integration test, point `TEST_DATABASE_URL` at a disposable database and run `npm test -w @tillfront/server`.
+**Locally**, the API defaults to a SQLite file with continuous polling. For the PostgreSQL integration test, point `TEST_DATABASE_URL` at a disposable database and run `npm test -w @mallow/server`.
 
 Endpoints: `GET /api/indexer` (status), `GET /api/tills` (every till with all-time sales, tips, refunds, orders), `GET /api/tills/:id/events` (a till's full history), `GET /api/capital/events` (advances, repayments, deposits, withdrawals).
 
@@ -94,13 +116,13 @@ Deployed 2026-12-17 ([`deployments/testnet.json`](../deployments/testnet.json)),
 | Factory | [`CBM2ZMKGA3TVUM5ESTCDHKTLSDJ7V7HRTZERZL7SCQXFNFOLPMKTCLHZ`](https://stellar.expert/explorer/testnet/contract/CBM2ZMKGA3TVUM5ESTCDHKTLSDJ7V7HRTZERZL7SCQXFNFOLPMKTCLHZ) |
 | Till code (wasm hash) | `7720576d34d1edc59b63a26bc94e7306bb9057bb89844b9be9864173f6e4871a` |
 | USDC swap (testnet only) | [`CA25MKVO7MAT2L7YQ6R3PWIODU6KGBNZWOZJFNXBMTCVKY2V7GE27JFM`](https://stellar.expert/explorer/testnet/contract/CA25MKVO7MAT2L7YQ6R3PWIODU6KGBNZWOZJFNXBMTCVKY2V7GE27JFM) |
-| [Orbit Café storefront](https://stellarhacks-six.vercel.app/s/orbit-cafe) | [`CDXYHQHOXNGENKPCGXL2FLFCPSRBXQXO2AKPGESZ2GMHZW4PXZZGRAGF`](https://stellar.expert/explorer/testnet/contract/CDXYHQHOXNGENKPCGXL2FLFCPSRBXQXO2AKPGESZ2GMHZW4PXZZGRAGF) |
+| [Orbit Café storefront](https://mallowpay.vercel.app/s/orbit-cafe) | [`CDXYHQHOXNGENKPCGXL2FLFCPSRBXQXO2AKPGESZ2GMHZW4PXZZGRAGF`](https://stellar.expert/explorer/testnet/contract/CDXYHQHOXNGENKPCGXL2FLFCPSRBXQXO2AKPGESZ2GMHZW4PXZZGRAGF) |
 | Original showcase till "Tillfront Demo Café" | [`CDIUJKXW67ZFO452B2WQY7Q23FSXTKZJCW77RM4XIZ4XKBB552VSLLSB`](https://stellar.expert/explorer/testnet/contract/CDIUJKXW67ZFO452B2WQY7Q23FSXTKZJCW77RM4XIZ4XKBB552VSLLSB) |
 | Blend testnet pool (not ours) | [`CCEBVDYM32YNYCVNRXQKDFFPISJJCV557CDZEIRBEE4NCV4KHPQ44HGF`](https://stellar.expert/explorer/testnet/contract/CCEBVDYM32YNYCVNRXQKDFFPISJJCV557CDZEIRBEE4NCV4KHPQ44HGF) |
 | Circle CCTP forwarder (not ours) | [`CA66Q2WFBND6V4UEB7RD4SAXSVIWMD6RA4X3U32ELVFGXV5PJK4T4VSZ`](https://stellar.expert/explorer/testnet/contract/CA66Q2WFBND6V4UEB7RD4SAXSVIWMD6RA4X3U32ELVFGXV5PJK4T4VSZ) |
 | Reflector fiat oracle (not ours) | [`CCSSOHTBL3LEWUCBBEB5NJFC2OKFRC74OWEIJIZLRJBGAAU4VMU5NV4W`](https://stellar.expert/explorer/testnet/contract/CCSSOHTBL3LEWUCBBEB5NJFC2OKFRC74OWEIJIZLRJBGAAU4VMU5NV4W) |
 
-The [Orbit Café receipt](https://stellarhacks-six.vercel.app/receipt/CDXYHQHOXNGENKPCGXL2FLFCPSRBXQXO2AKPGESZ2GMHZW4PXZZGRAGF/1033368970075359) and [payment transaction](https://stellar.expert/explorer/testnet/tx/3d6c21ea58f7515c134ef7921be0a655193c3ea423179455b77d86744a2e6877) correspond to order #075359. The original showcase transactions below belong to a different merchant.
+The [Orbit Café receipt](https://mallowpay.vercel.app/receipt/CDXYHQHOXNGENKPCGXL2FLFCPSRBXQXO2AKPGESZ2GMHZW4PXZZGRAGF/1033368970075359) and [payment transaction](https://stellar.expert/explorer/testnet/tx/3d6c21ea58f7515c134ef7921be0a655193c3ea423179455b77d86744a2e6877) correspond to order #075359. The original showcase transactions below belong to a different merchant.
 
 ### Deployment and showcase transactions
 
@@ -130,7 +152,7 @@ The trial's other transactions (passkey relayer, tips and refunds in the browser
 
 ## What works today
 
-- [x] [Orbit Café](https://stellarhacks-six.vercel.app/s/orbit-cafe) on the live site. Paid 6.00 test USDC plus a 0.60 tip using the demo wallet. Marked order #075359 ready, completed pickup and verified one paid order, two items and 6.60 in net sales.
+- [x] [Orbit Café](https://mallowpay.vercel.app/s/orbit-cafe) on the live site. Paid 6.00 test USDC plus a 0.60 tip using the demo wallet. Marked order #075359 ready, completed pickup and verified one paid order, two items and 6.60 in net sales.
 - [x] Separate production passkey test on 2026-12-24 with virtual authenticators in desktop and mobile browser layouts. Verified [sponsored checkout](https://stellar.expert/explorer/testnet/tx/8861429801d151f028e49d6e12a5f7ce0177ea70749d6d45c56be093b41f0eab), returning customers paying by QR, [refunds](https://stellar.expert/explorer/testnet/tx/fe71f0d2fa0749a97576966eacc1dc8be0b18296ba35fad45bb2057d4b6e6202) and merchant analytics.
 - [x] Pickup storefronts with shareable catalogues, carts, order tracking and sales analytics. Tested a 14.75 test USDC purchase through pickup using demo wallets. On the production site, tested the passkey journey with a virtual authenticator on 2026-12-23: sponsored wallet creation, store sign-in, a tipped 7.80 test USDC purchase, a QR purchase after signing in on a second browser, a partial and a full refund, pickup and analytics. Browser extension sign-in for store management has not been tested.
 - [x] Till, Capital vault, Factory and mock pool contracts
@@ -164,7 +186,7 @@ Needs only **Node.js 22.13+** (no Rust, no Stellar CLI, no wallet). It:
 
 Open `/app`, choose **Try the demo** or a passkey, then pick **Seller** or **Lender**. Use the workspace switcher to move between them with the same wallet. The app remembers your last workspace. If you used two different wallets before this update, open the wallet menu to access the other saved wallet. Checkout keeps a separate customer session.
 
-Open `/merchant` directly to create a till, ring up a sale and pay from the QR screen. Open `/lend` to explore the pool or manage your position. Earnings are shown only when the available vault history covers the deployment and reconciles to your current shares. The activity endpoint returns at most 200 events. At that limit, Tillfront withholds the earnings total because earlier deposits might be missing.
+Open `/merchant` directly to create a till, ring up a sale and pay from the QR screen. Open `/lend` to explore the pool or manage your position. Earnings are shown only when the available vault history covers the deployment and reconciles to your current shares. The activity endpoint returns at most 200 events. At that limit, Mallow withholds the earnings total because earlier deposits might be missing.
 
 ### Try a storefront
 
@@ -174,7 +196,7 @@ Open `/merchant` directly to create a till, ring up a sale and pay from the QR s
 4. Pay on Stellar testnet. In **Store → Orders**, mark a paid order ready and then completed at pickup. Choose **Refund order** to open its payment and refund some or all of it. After a full refund you can put the items back in stock. Adjust stock manually for partial refunds.
 5. **Analytics** covers catalogue orders from direct checkout and payment QR. Net sales include tips and deduct refunds on the original payment date. A fully refunded order doesn’t count as an order or as items sold. Keypad-only sales remain in **Activity**.
 
-The API stores catalogues, photos, reservations and pickup records off-chain. Local development defaults to SQLite in `apps/server/data/commerce-testnet.db`. On Vercel, set a server-only `DATABASE_URL` or `POSTGRES_URL` for PostgreSQL with permission to create the `tillfront_commerce` table. Use a separate database for previews. Without shared storage the hosted store API returns an error. Keep the event indexer running to pick up payments and refunds when the customer closes checkout.
+The API stores catalogues, photos, reservations and pickup records off-chain. Local development defaults to SQLite in `apps/server/data/commerce-testnet.db`. On Vercel, set a server-only `DATABASE_URL` or `POSTGRES_URL` for PostgreSQL with permission to create the `mallow_commerce` table. Use a separate database for previews. Without shared storage the hosted store API returns an error. Keep the event indexer running to pick up payments and refunds when the customer closes checkout.
 
 This testnet demo supports pickup only, with up to 200 products per shop. Checkout holds stock for 15 minutes. The till contract can still receive late payments. Review stock warnings and mismatched payments before handing over goods.
 
@@ -199,7 +221,7 @@ The rest of this section is for building and deploying the contracts yourself.
 
 ### Deploy to testnet
 ```bash
-stellar keys generate tillfront-admin --network testnet --fund   # once
+stellar keys generate mallow-admin --network testnet --fund   # once
 YIELD=blend ./scripts/deploy.sh    # real Blend testnet pool + its test USDC
 # or
 YIELD=mock  ./scripts/deploy.sh    # own test USDC + mock pool

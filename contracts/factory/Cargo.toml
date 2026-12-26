@@ -1,6 +1,6 @@
 [package]
 name = "tillfront-factory"
-description = "Tillfront Factory: deploys one Till per merchant and registers it with the Capital vault."
+description = "Mallow Factory: deploys one Till per merchant and registers it with the Capital vault."
 version.workspace = true
 edition.workspace = true
 license.workspace = true

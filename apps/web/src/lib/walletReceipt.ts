@@ -1,4 +1,4 @@
-// A Tillfront deployment is a single CreateContractV2 paid for by our sponsor.
+// A Mallow deployment is a single CreateContractV2 paid for by our sponsor.
 // This lookup only locates a public receipt. Smart Account Kit must independently
 // verify it against Stellar and obtain fresh proof from the selected passkey.
 import { Buffer } from "buffer";

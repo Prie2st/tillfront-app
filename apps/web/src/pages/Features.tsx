@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { DEPLOYMENT } from "../lib/config";
 import { CURRENCIES } from "../lib/fx";
+import { Logo } from "../components/Logo";
 import "./features.css";
 
 const terms = DEPLOYMENT.capitalConfig;
@@ -26,7 +27,7 @@ const features = [
   },
   {
     name: "Automatic yield", description: "on your idle USDC",
-    detail: "Choose how much cash to keep ready. Tillfront moves the rest into Blend, where it can earn a variable yield. Returns aren’t guaranteed. Withdrawals pull funds back into your till automatically.",
+    detail: "Choose how much cash to keep ready. Mallow moves the rest into Blend, where it can earn a variable yield. Returns aren’t guaranteed. Withdrawals pull funds back into your till automatically.",
     Scene: Yield,
   },
   {
@@ -62,7 +63,7 @@ export function Features() {
   }, []);
 
   return (
-    <section className="tf-features" id="features" aria-label="Tillfront features">
+    <section className="tf-features" id="features" aria-label="Mallow features">
       <div className="ft-grid tf-width" ref={grid}>
         {features.map(({ name, description, Scene }, index) => (
           <article key={name} className="ft-tile" data-reveal="">
@@ -80,7 +81,7 @@ export function Features() {
         onClick={e => { if (e.target === dialog.current) dialog.current.close(); }}>
         {selected && <div>
           <button className="tf-close" onClick={() => dialog.current!.close()} aria-label="Close feature">×</button>
-          <div className="tf-label">Tillfront · Stellar testnet</div>
+          <div className="tf-label">Mallow · Stellar testnet</div>
           <h2 id="ft-title">{selected.name}</h2>
           <p>{selected.detail}</p>
           {selected.Scene === Advance
@@ -99,7 +100,7 @@ function Checkout() {
       {Array.from({ length: 10 }, (_, i) => <path key={i} d={`M${160 + i * 8} 280 Q${290 + i * 4} 4 ${445 + i * 15} -20`} />)}
     </svg>
     <div className="ft-wallet">
-      <span><img src="/mark.svg" alt="" />Tillfront</span>
+      <span><Logo /></span>
       <span className="ft-wallet-balance">Till balance<b>$1,248.50</b></span>
     </div>
     <div className="ft-toast ft-request">

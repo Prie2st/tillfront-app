@@ -33,6 +33,16 @@ export function positionTotals(events: VaultEvent[], address: string, shares: bi
   return { deposited, withdrawn, earnings: value + withdrawn - deposited };
 }
 
+/** Active, named shops first. Unnamed tills that never made a sale are test setups or false starts. */
+export function rankBusinesses<T extends { name: string | null; sales: string; orders: number }>(shops: T[]) {
+  const sold = (s: T) => BigInt(s.sales) > 0n || s.orders > 0;
+  const group = (s: T) => (s.name ? (sold(s) ? 0 : 2) : 1);
+  const listed = shops
+    .filter((s) => s.name || sold(s))
+    .sort((a, b) => group(a) - group(b) || (BigInt(b.sales) > BigInt(a.sales) ? 1 : BigInt(b.sales) < BigInt(a.sales) ? -1 : 0));
+  return { listed, hidden: shops.length - listed.length };
+}
+
 export function percentage(part: bigint, total: bigint) {
   if (total === 0n) return "0.00%";
   const result = Number((part * 10000n) / total) / 100;
