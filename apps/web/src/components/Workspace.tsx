@@ -6,6 +6,7 @@ import { waitingCount } from "../lib/store";
 import { destinations, lenderView, type WorkspaceName } from "../lib/workspaces";
 import { Icon } from "./Icon";
 import { Logo } from "./Logo";
+import { useGuide } from "./Guide";
 import { HideableAmounts, HideAmounts } from "./Secret";
 
 export { Icon };
@@ -110,6 +111,7 @@ export function Workspace({ children, account, current }: {
   const tab = params.get("tab");
   const waiting = waitingCount.use();
   const [switching, setSwitching] = useState(false);
+  const guide = useGuide(current);
   const seller = current === "seller";
   const sections = seller ? sellerSections : lenderSections;
   const active = seller
@@ -138,6 +140,7 @@ export function Workspace({ children, account, current }: {
             <Link
               key={icon}
               to={url}
+              data-guide={"nav-" + (icon === "shop" && !seller ? "businesses" : icon === "shop" ? "store" : icon)}
               className={seller && ["settings", "orders", "analytics"].includes(icon) ? "wide-only" : undefined}
               aria-current={active === url ? "page" : undefined}
               data-subview={seller && icon === "shop" && view === "store" ? true : undefined}
@@ -155,10 +158,15 @@ export function Workspace({ children, account, current }: {
         <div className="sidebar-end">
           <Network />
           <HideAmounts />
+          {guide.button}
           {account}
         </div>
       </aside>
-      <div className="canvas"><HideableAmounts>{children}</HideableAmounts></div>
+      <div className="canvas">
+        {guide.offer}
+        <HideableAmounts>{children}</HideableAmounts>
+      </div>
+      {guide.layer}
       {switching && (
         <Dialog title="Switch workspace" close={() => setSwitching(false)}>
           <p>Your wallet stays connected in both workspaces.</p>

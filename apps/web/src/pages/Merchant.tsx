@@ -151,7 +151,7 @@ function Dashboard({ wallet, tillId }: { wallet: Wallet; tillId: string }) {
       </div>
       {s ? (
         <>
-          <div className="balance">
+          <div className="balance" data-guide="balance">
             <span>Till balance</span>
             <strong><Secret>{usd(s.balance)}</Secret></strong>
             <small>
@@ -159,11 +159,11 @@ function Dashboard({ wallet, tillId }: { wallet: Wallet; tillId: string }) {
             </small>
           </div>
           <div className="actions">
-            <Link to="/merchant/sale" className="primary pill">
+            <Link to="/merchant/sale" className="primary pill" data-guide="new-sale">
               <Icon name="plus" />
               New sale
             </Link>
-            <button onClick={() => show("withdraw")} disabled={s.balance === 0n}>
+            <button data-guide="withdraw" onClick={() => show("withdraw")} disabled={s.balance === 0n}>
               <Icon name="up" />
               Withdraw
             </button>
@@ -176,7 +176,7 @@ function Dashboard({ wallet, tillId }: { wallet: Wallet; tillId: string }) {
           )}
           <div className="tabs">
             {["Overview", "Activity", "Earnings"].map((t) => (
-              <button key={t} aria-pressed={t === tab} onClick={() => setTab(t)}>
+              <button key={t} data-guide={t.toLowerCase()} aria-pressed={t === tab} onClick={() => setTab(t)}>
                 {t}
               </button>
             ))}
@@ -363,7 +363,7 @@ function AdvanceCard({
   return (
     <>
       <h1>Cash advances</h1>
-      <div className="balance">
+      <div className="balance" data-guide="advance">
         <span>{a ? "Left to repay" : "Available advance"}</span>
         <strong><Secret>{exact(a ? s.owed : s.limit)}</Secret></strong>
         <small>{a ? "Automatic repayments" : "Based on recent sales"}</small>

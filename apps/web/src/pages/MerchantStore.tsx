@@ -57,7 +57,7 @@ export function MerchantStore({ wallet, till }: { wallet: Wallet; till: string }
         <img src="/landing/lender-shop.webp" width="172" height="172" alt="" />
         <h1>Your online store</h1>
         <p>Share your products, take payments and manage pickup orders in one place.</p>
-        <button className="primary big" disabled={busy} onClick={login}>
+        <button className="primary big" data-guide="store" disabled={busy} onClick={login}>
           {busy ? "Verifying…" : "Manage store"}
           <Icon name="arrow" />
         </button>
@@ -128,7 +128,7 @@ function Manage({ till, session, logout }: { till: string; session: string; logo
   if (!shop)
     return (
       <div className="store-setup">
-        <h1>Create your storefront</h1>
+        <h1 data-guide="store">Create your storefront</h1>
         <p>Choose your shop link, then add products. Customers can only see your shop once you publish it.</p>
         <ShopForm save={save} initial={name} />
       </div>
@@ -147,7 +147,7 @@ function Manage({ till, session, logout }: { till: string; session: string; logo
   return (
     <section className="store-manager">
       <div className="spread">
-        <h1>{active === "Catalogue" ? "Store" : active}</h1>
+        <h1 data-guide="store">{active === "Catalogue" ? "Store" : active}</h1>
         <button onClick={() => setEdit("shop")}>
           <Icon name="edit" />
           Edit shop

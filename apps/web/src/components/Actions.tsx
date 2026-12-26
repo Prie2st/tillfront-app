@@ -13,14 +13,17 @@ export function Line({
   children,
   hint,
   icon,
+  guide,
 }: {
   label: string;
   children: ReactNode;
+  /** Lets the guide point here. */
+  guide?: string;
   hint?: ReactNode;
   icon?: IconName;
 }) {
   return (
-    <div className="line">
+    <div className="line" data-guide={guide}>
       {icon && (
         <span className="line-icon">
           <Icon name={icon} />

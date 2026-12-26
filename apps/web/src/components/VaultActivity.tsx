@@ -72,7 +72,7 @@ export function Businesses() {
   const { listed, hidden } = rankBusinesses(data.tills);
   return (
     <div className="merchants">
-      <p>Shops registered with Mallow, including those without an advance. Your deposit funds the shared vault.</p>
+      <p data-guide="businesses">Shops registered with Mallow, including those without an advance. Your deposit funds the shared vault.</p>
       {data.tills.length === 0 && <p>No shops yet.</p>}
       <table className="table">
         <thead>

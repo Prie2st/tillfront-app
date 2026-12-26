@@ -35,7 +35,7 @@ export function HideAmounts() {
   const hidden = amountsHidden.use();
   const label = hidden ? "Show amounts" : "Hide amounts";
   return (
-    <button className="plain hide-amounts" aria-label={label} title={label} onClick={() => hideAmounts(!hidden)}>
+    <button className="plain side-tool" aria-label={label} title={label} onClick={() => hideAmounts(!hidden)}>
       <Icon name={hidden ? "hidden" : "visible"} />
       <span className="desktop-label">{label}</span>
     </button>

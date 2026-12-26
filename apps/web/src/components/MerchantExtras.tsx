@@ -252,7 +252,7 @@ export function ActivityCard({
   return (
     <section>
       <div className="spread">
-        {compact ? <h2>Recent activity</h2> : <h1>Activity</h1>}
+        {compact ? <h2>Recent activity</h2> : <h1 data-guide="activity">Activity</h1>}
         {compact ? (
           <Link to="/merchant?view=activity">View all</Link>
         ) : (

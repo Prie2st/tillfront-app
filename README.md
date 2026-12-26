@@ -39,12 +39,14 @@ Only the café owner can manage Orbit Café. Here’s what the merchant saw afte
 
 To try this yourself, open the [merchant dashboard](https://mallowpay.vercel.app/merchant), choose **Try the demo** and **Open my till**.
 
+New here? Choose **Take the tour** on the first screen, or **Guide** at any time. It covers selling and lending, including how lenders cash out.
+
 - **At the counter**, choose **New sale**, enter an amount and open the payment link or scan the QR code. After paying, find the sale in **Activity** to issue a refund.
 - **Online**, open **Store → Manage store**, create a shop, add a product and publish. Buy it in a second browser. Use **Orders** to mark it ready and complete pickup. **Analytics** counts catalogue orders, including those paid by QR. Keypad sales appear in **Activity**.
 
 ### Follow the money
 
-Choose **Seller workspace → Lender workspace** above the navigation to keep the same wallet. Under **Portfolio**, try a deposit and inspect **Earnings**. **Activity** separates your transactions from the vault’s activity.
+Choose **Seller workspace → Lender workspace** above the navigation to keep the same wallet. Under **Portfolio**, try a deposit, inspect **Earnings**, then choose **Withdraw** and **Use full amount** to leave. **Activity** separates your transactions from the vault’s activity.
 
 You can also open the [lending vault](https://mallowpay.vercel.app/lend) and inspect **Businesses** and **Activity** without connecting a wallet. Lenders deposit test USDC for shares in the vault. The vault funds advances and collects fees as shops repay. [See the vault screenshot](docs/screenshots/vault.png).
 

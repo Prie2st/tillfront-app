@@ -89,7 +89,7 @@ function Vault({ wallet, connect }: { wallet?: Wallet; connect?: ReactNode }) {
             <small>Test USDC on Stellar</small>
           </div>
           <div className="center connect">
-            <p>Pool your test dollars with other lenders to fund cash advances for shops.</p>
+            <p>Pool your test dollars with other lenders to fund cash advances for shops. Cash out any time the vault has the funds.</p>
             {connect ?? <Link to="/lend" className="primary pill">Manage my position <Icon name="arrow" /></Link>}
           </div>
           {connect && (
@@ -186,22 +186,29 @@ function Position({ wallet, cash, update }: { wallet: Wallet; cash: bigint; upda
   const changed = () => Promise.all([refresh(), update()]);
   return (
     <>
-      <div className="balance">
+      <div className="balance" data-guide="balance">
         <span>Your lending balance</span>
         <strong><Secret>{roundedUsd(p.value)}</Secret></strong>
         <small title={mask(exact(p.bal))}>Test USDC · <Secret>{roundedUsd(p.bal)}</Secret> in your wallet</small>
       </div>
       {error && <p role="status">Showing the last known position. <button className="link" onClick={refresh}>Retry</button></p>}
       <div className="actions">
-        <button className="primary" onClick={() => show("deposit")}>
+        <button className="primary" data-guide="deposit" onClick={() => show("deposit")}>
           <Icon name="plus" />
           Deposit
         </button>
-        <button disabled={max === 0n} onClick={() => show("withdraw")}>
+        <button data-guide="cash-out" aria-describedby="cash-out-hint" disabled={max === 0n} onClick={() => show("withdraw")}>
           <Icon name="up" />
           Withdraw
         </button>
       </div>
+      <p className="small center cash-out-hint" id="cash-out-hint">
+        {p.shares === 0n
+          ? "Nothing to withdraw yet. Once you deposit, you can cash out here."
+          : max < p.value
+            ? <>You can cash out {mask(roundedUsd(max))} now. The rest is lent to shops and frees up as they repay.</>
+            : "Cash out any time. Withdraw the full amount to leave."}
+      </p>
       {DEPLOYMENT.cctp?.swap && (
         <div className="bridgeLinks">
           {p.xbal > 0n && <button onClick={() => show("swap")}>Deposit {mask(exact(p.xbal))} from another network</button>}
@@ -212,7 +219,7 @@ function Position({ wallet, cash, update }: { wallet: Wallet; cash: bigint; upda
       )}
       <div className="tabs">
         {["Overview", "Earnings"].map((t) => (
-          <button key={t} aria-pressed={tab === t} onClick={() => setTab(t)}>{t}</button>
+          <button key={t} data-guide={t === "Earnings" ? "earned" : undefined} aria-pressed={tab === t} onClick={() => setTab(t)}>{t}</button>
         ))}
       </div>
       <section className="reveal" key={tab}>
@@ -221,7 +228,7 @@ function Position({ wallet, cash, update }: { wallet: Wallet; cash: bigint; upda
             {p.shares === 0n && (
               <p className="notice">Deposit test USDC to fund cash advances for shops. You’ll earn a share of the fees as they repay.</p>
             )}
-            <Line icon="wallet" label="Available to withdraw" hint="Limited by cash in the vault"><Secret>{roundedUsd(max)}</Secret></Line>
+            <Line icon="wallet" guide="available" label="Available to withdraw" hint="Limited by cash in the vault"><Secret>{roundedUsd(max)}</Secret></Line>
             <Line icon="analytics" label="Your share of the vault"><Secret>{percentage(p.shares, p.total)}</Secret></Line>
             <Line icon="lend" label="Total in the vault"
               hint={<Link className="link" to="/lend?view=businesses">Explore businesses</Link>}>
@@ -271,9 +278,18 @@ function Position({ wallet, cash, update }: { wallet: Wallet; cash: bigint; upda
           summary={(amount) => (
             <>
               <Line label="Your remaining balance">{roundedUsd(p.value > amount ? p.value - amount : 0n)}</Line>
-              <p>The money goes to your wallet. You can withdraw as long as the vault has cash available.</p>
+              <p>
+                {p.value <= cash
+                  ? "Choose Use full amount to take everything out and leave the vault. The money goes to your wallet."
+                  : "The money goes to your wallet. The vault has lent out the rest of its cash, so you can take that part out as shops repay."}
+              </p>
             </>
           )}
+          after={
+            <p className="small">
+              It’s in your wallet now. You can deposit again whenever you like.
+            </p>
+          }
           submit={async (amount) => {
             const shares = amount === p.value ? p.shares : (amount * p.total) / p.assets;
             if (!shares) throw Error("Amount too small to redeem a share.");
