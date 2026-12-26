@@ -1,4 +1,5 @@
 import "./lib/rename";
+import "./lib/steadyRpc";
 import { Buffer } from "buffer";
 // The Stellar SDK uses Node's Buffer; provide it in the browser before anything else loads.
 (globalThis as unknown as { Buffer: typeof Buffer }).Buffer = Buffer;

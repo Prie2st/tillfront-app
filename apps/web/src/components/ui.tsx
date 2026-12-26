@@ -82,7 +82,7 @@ export function usePoll<T>(load: () => Promise<T>, ms: number, deps: unknown[]) 
       waiting = true;
       // Give up waiting on a connection that has gone silent.
       let limit: ReturnType<typeof setTimeout> | undefined;
-      await Promise.race([refresh(), new Promise((done) => (limit = setTimeout(done, 45_000)))]);
+      await Promise.race([refresh(), new Promise((done) => (limit = setTimeout(done, 20_000)))]);
       clearTimeout(limit);
       waiting = false;
       if (alive && !document.hidden) timer = setTimeout(tick, ms);
