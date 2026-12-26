@@ -5,7 +5,7 @@ import { EXPLORER_CONTRACT, EXPLORER_TX } from "../lib/config";
 import { shortAddr, roundedUsd, usd } from "../lib/money";
 import { tillInfo } from "../lib/tillinfo";
 import { Secret, useMask } from "./Secret";
-import { owing, personalEvents, rankBusinesses, vaultHistory, type VaultEvent } from "../lib/lending";
+import { historyLimit, latestLoans, owing, personalEvents, rankBusinesses, vaultHistory, type VaultEvent } from "../lib/lending";
 
 interface TillRow {
   till: string;
@@ -24,9 +24,12 @@ export function PartialHistory({ children }: { children: string }) {
 export function VaultActivity({ address }: { address?: string }) {
   const [mine, setMine] = useState(!!address);
   const mask = useMask();
-  const { data, error, refresh } = usePoll(vaultHistory, 15000, []);
+  const { data, error, refresh } = usePoll(async () => {
+    const [all, own] = await Promise.all([vaultHistory(), address ? vaultHistory(address) : null]);
+    return { all, own };
+  }, 15000, [address]);
   if (!data) return <LoadState label="activity" error={error} retry={refresh} />;
-  const events = mine && address ? personalEvents(data.events, address) : data.events;
+  const events = mine && address && data.own ? personalEvents(data.own.events, address) : data.all.events;
   return (
     <>
       {address && (
@@ -55,7 +58,8 @@ export function VaultActivity({ address }: { address?: string }) {
           ))}
         </ul>
       )}
-      {data.partial && <PartialHistory>Older activity isn’t shown here.</PartialHistory>}
+      {!mine && events.length >= historyLimit && <p className="muted small">Showing the latest {historyLimit}.</p>}
+      {data.all.partial && <PartialHistory>Older activity isn’t shown here.</PartialHistory>}
     </>
   );
 }
@@ -63,10 +67,10 @@ export function VaultActivity({ address }: { address?: string }) {
 export function Businesses() {
   const { data, error, refresh } = usePoll(
     async () => {
-      const [response, { events }] = await Promise.all([fetch("/api/tills"), vaultHistory().catch(() => ({ events: [] }))]);
+      const [response, loans] = await Promise.all([fetch("/api/tills"), latestLoans()]);
       if (!response.ok) throw Error("Businesses are unavailable.");
       const directory: { tills: TillRow[]; unlisted: number; partial?: boolean } = await response.json();
-      const debts = owing(events);
+      const debts = owing(loans);
       const tills = await Promise.all(directory.tills.map(async (t) => ({
         ...t, owes: debts.get(t.till) ?? 0n, name: await tillInfo(t.till).then((i) => i.name).catch(() => null),
       })));

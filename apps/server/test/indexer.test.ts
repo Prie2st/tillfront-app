@@ -128,3 +128,60 @@ test("Postgres rolls back failed writes, deduplicates concurrent syncs and resum
     assert.equal(await restarted.indexedLedger(), 11);
     assert.equal((await restarted.status()).events, 2);
   });
+
+// A busy vault: one early lender and one early loan, then 300 deposits by others.
+function busyVault() {
+  const { cfg, health } = fixture();
+  const vault = new Contract(cfg.capital);
+  const shop = StrKey.encodeContract(randomBytes(32));
+  const paidUp = StrKey.encodeContract(randomBytes(32));
+  let n = 0;
+  const event = (kind: string, topic: string, data: object) => ({
+    id: String(++n).padStart(6, "0"), contractId: vault, ledger: 10 + n, ledgerClosedAt: "2026-01-01T00:00:00Z",
+    txHash: "hash" + n, topic: [xdr.ScVal.scvSymbol(kind), nativeToScVal(topic)], value: nativeToScVal(data),
+  });
+  const events = [
+    event("deposit", "early", { amount: 25n, shares: 25n }),
+    event("advance", shop, { principal: 100n, fee: 6n }),
+    event("advance", paidUp, { principal: 50n, fee: 3n }),
+    event("repayment", shop, { amount: 10n, remaining: 96n }),
+    event("repayment", paidUp, { amount: 53n, remaining: 0n }),
+    event("repaid_in_full", paidUp, {}),
+    event("withdraw", "early", { amount: 5n, shares: 5n }),
+    ...Array.from({ length: 300 }, (_, i) => event("deposit", "other" + i, { amount: 1n, shares: 1n })),
+  ];
+  health.latestLedger = 10 + n;
+  cfg.server = {
+    getHealth: async () => health,
+    getEvents: async () => ({ latestLedger: health.latestLedger, events }),
+  } as unknown as rpc.Server;
+  return { cfg, shop, paidUp, through: health.latestLedger };
+}
+
+const kindsOf = (events: { kind: string }[]) => events.map((e) => e.kind);
+
+test("a busy vault can't bury a lender's own history or what a shop owes", async (t) => {
+  const { cfg, shop, paidUp } = busyVault();
+  const index = new Indexer({ ...cfg, dbPath: ":memory:" });
+  t.after(() => index.db.close());
+  await index.step();
+  assert.ok(!index.latestOf(cfg.capital, ["deposit", "withdraw", "advance"], 200).some((e) => e.data.lp === "early" || e.data.till));
+  assert.deepEqual(kindsOf(index.lenderEvents(cfg.capital, "early", 1000)), ["withdraw", "deposit"]);
+  assert.deepEqual(kindsOf(index.lenderEvents(cfg.capital, "early", 1)), ["withdraw"]);
+  assert.deepEqual(index.lenderEvents(cfg.capital, "nobody", 1000), []);
+  assert.deepEqual(index.latestLoans(cfg.capital).map((e) => [e.data.till, e.kind, e.data.remaining]),
+    [[paidUp, "repaid_in_full", undefined], [shop, "repayment", "96"]]);
+});
+
+test("Postgres keeps a lender's own history and what a shop owes in a busy vault",
+  { skip: !process.env.TEST_DATABASE_URL }, async (t) => {
+    const { cfg, shop, paidUp, through } = busyVault();
+    const index = new PostgresIndexer(cfg, process.env.TEST_DATABASE_URL!);
+    t.after(() => index.close());
+    await index.step();
+    assert.deepEqual(kindsOf(await index.lenderEvents(cfg.capital, "early", 1000, through)), ["withdraw", "deposit"]);
+    assert.deepEqual(kindsOf(await index.lenderEvents(cfg.capital, "early", 1000, 12)), ["deposit"]);
+    assert.deepEqual(await index.lenderEvents(cfg.capital, "nobody", 1000, through), []);
+    const loans = new Map((await index.latestLoans(cfg.capital, through)).map((e) => [e.data.till, [e.kind, e.data.remaining]]));
+    assert.deepEqual(loans, new Map([[shop, ["repayment", "96"]], [paidUp, ["repaid_in_full", undefined]]]));
+  });

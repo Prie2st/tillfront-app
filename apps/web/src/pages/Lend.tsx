@@ -153,7 +153,7 @@ function MyMoney({ wallet }: { wallet: Wallet }) {
   );
   const history = usePoll(async () => {
     const [{ events, partial }, status] = await Promise.all([
-      vaultHistory(),
+      vaultHistory(wallet.address),
       fetch("/api/indexer").then((r) => r.ok ? r.json() : null),
     ]);
     const ready = status?.startLedger === DEPLOYMENT.startLedger && status.indexedLedger >= status.startLedger;

@@ -2,7 +2,7 @@ import { roundedUsd } from "../src/lib/money";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { activeSlotKey, initialSlot, lastWorkspace, lastWorkspaceKey, lenderView } from "../src/lib/workspaces";
-import { historyLimit, percentage, positionTotals, type VaultEvent } from "../src/lib/lending";
+import { lenderLimit, percentage, positionTotals, type VaultEvent } from "../src/lib/lending";
 
 const saved = (items: Record<string, string>) => ({ getItem: (key: string) => items[key] ?? null });
 
@@ -46,7 +46,7 @@ test("personal earnings include withdrawals and losses but exclude other lenders
 
 test("missing, capped or unreconciled data cannot be displayed as earnings", () => {
   assert.equal(positionTotals([], "me", 1n, 1n), null);
-  assert.equal(positionTotals(Array(historyLimit).fill(event("deposit", "me", "1", "1")), "me", BigInt(historyLimit), 1n), null);
+  assert.equal(positionTotals(Array(lenderLimit).fill(event("deposit", "me", "1", "1")), "me", BigInt(lenderLimit), 1n), null);
   assert.equal(positionTotals([{ ...event("deposit", "me", "5", "5"), data: { lp: "me" } }], "me", 5n, 5n), null);
   assert.equal(percentage(0n, 0n), "0.00%");
   assert.equal(percentage(1n, 100000n), "<0.01%");

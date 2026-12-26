@@ -1,5 +1,5 @@
 import { Pool, type PoolClient } from "pg";
-import { nextWindow, type Source, type StoredEvent } from "./indexer.js";
+import { LOAN_KINDS, nextWindow, type Source, type StoredEvent } from "./indexer.js";
 import { tablePrefix } from "./tables.js";
 
 // One checkpoint per deployment. A testnet reset must not clear earlier history.
@@ -142,6 +142,30 @@ export class PostgresIndexer {
       `SELECT id, ledger::int, time, tx, contract, kind, data FROM ${this.t}_events
        WHERE deployment=$1 AND contract=$2 AND kind=ANY($3) AND ledger<=$4 ORDER BY ledger DESC,id DESC LIMIT $5`,
       [this.deployment, contract, kinds, through, limit],
+    );
+    return rows;
+  }
+
+  /** One lender's own deposits and withdrawals, newest first. */
+  async lenderEvents(capital: string, lender: string, limit: number, through: number) {
+    await this.open();
+    const {rows} = await this.pool.query<StoredEvent>(
+      `SELECT id, ledger::int, time, tx, contract, kind, data FROM ${this.t}_events
+       WHERE deployment=$1 AND contract=$2 AND data->>'lp'=$3 AND kind IN ('deposit','withdraw') AND ledger<=$4
+       ORDER BY ledger DESC,id DESC LIMIT $5`,
+      [this.deployment, capital, lender, through, limit],
+    );
+    return rows;
+  }
+
+  /** The latest loan event of every shop that ever borrowed. */
+  async latestLoans(capital: string, through: number) {
+    await this.open();
+    const {rows} = await this.pool.query<StoredEvent>(
+      `SELECT DISTINCT ON (data->>'till') id, ledger::int, time, tx, contract, kind, data FROM ${this.t}_events
+       WHERE deployment=$1 AND contract=$2 AND kind=ANY($3) AND ledger<=$4
+       ORDER BY data->>'till', ${this.t}_events.ledger DESC, id DESC`,
+      [this.deployment, capital, LOAN_KINDS, through],
     );
     return rows;
   }

@@ -53,6 +53,9 @@ const TOPIC_FIELDS: Record<string, string[]> = {
   swapped: ["user"],
 };
 
+/** What a shop's debt to the vault is read from. */
+export const LOAN_KINDS = ["advance", "repayment", "repaid_in_full", "written_off"];
+
 export interface StoredEvent {
   id: string;
   ledger: number;
@@ -161,6 +164,30 @@ export class Indexer {
         `SELECT id, ledger, time, tx, contract, kind, data FROM events WHERE contract = ? AND kind IN (${marks}) ORDER BY ledger DESC, id DESC LIMIT ?`,
       )
       .all(contract, ...kinds, limit) as (Omit<StoredEvent, "data"> & { data: string })[];
+    return rows.map((r) => ({ ...r, data: JSON.parse(r.data) }));
+  }
+
+  /** One lender's own deposits and withdrawals, newest first. */
+  lenderEvents(capital: string, lender: string, limit: number): StoredEvent[] {
+    const rows = this.db
+      .prepare(
+        "SELECT id, ledger, time, tx, contract, kind, data FROM events WHERE contract = ? AND subject = ? AND kind IN ('deposit', 'withdraw') ORDER BY ledger DESC, id DESC LIMIT ?",
+      )
+      .all(capital, lender, limit) as (Omit<StoredEvent, "data"> & { data: string })[];
+    return rows.map((r) => ({ ...r, data: JSON.parse(r.data) }));
+  }
+
+  /** The latest loan event of every shop that ever borrowed. */
+  latestLoans(capital: string): StoredEvent[] {
+    const marks = LOAN_KINDS.map(() => "?").join(",");
+    const rows = this.db
+      .prepare(
+        `SELECT id, ledger, time, tx, contract, kind, data FROM (
+           SELECT *, ROW_NUMBER() OVER (PARTITION BY subject ORDER BY ledger DESC, id DESC) AS n
+           FROM events WHERE contract = ? AND kind IN (${marks})
+         ) WHERE n = 1 ORDER BY ledger DESC, id DESC`,
+      )
+      .all(capital, ...LOAN_KINDS) as (Omit<StoredEvent, "data"> & { data: string })[];
     return rows.map((r) => ({ ...r, data: JSON.parse(r.data) }));
   }
 

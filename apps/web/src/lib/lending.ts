@@ -6,23 +6,32 @@ export interface VaultEvent {
   data: Record<string, string | number | null>;
 }
 
+/** The most events the API returns: everyone's latest, and one lender's own. */
 export const historyLimit = 200;
+export const lenderLimit = 1000;
 
 /** `partial` means this copy of the API started too late to read the oldest events. */
-export async function vaultHistory(): Promise<{ events: VaultEvent[]; partial: boolean }> {
-  const response = await fetch("/api/capital/events?limit=" + historyLimit);
+export async function vaultHistory(lender?: string): Promise<{ events: VaultEvent[]; partial: boolean }> {
+  const response = await fetch("/api/capital/events?limit=" + (lender ? `${lenderLimit}&lender=${lender}` : historyLimit));
   if (!response.ok) throw Error("Lending activity is unavailable.");
   const { events, partial = false } = await response.json();
   return { events, partial };
 }
 
+/** Where each shop's loan stands. Kept apart from the activity list, which drops old events. */
+export async function latestLoans(): Promise<VaultEvent[]> {
+  const response = await fetch("/api/capital/loans");
+  if (!response.ok) throw Error("Loans are unavailable.");
+  return (await response.json()).events;
+}
+
 export const personalEvents = (events: VaultEvent[], address: string) =>
   events.filter((e) => e.data.lp === address && (e.kind === "deposit" || e.kind === "withdraw"));
 
-// The history endpoint is bounded. Do not infer gains from an incomplete
+// Takes the lender's own history, which is bounded. Do not infer gains from an incomplete
 // cost basis, or while the index is catching up to the contract balance.
 export function positionTotals(events: VaultEvent[], address: string, shares: bigint, value: bigint) {
-  if (events.length >= historyLimit) return null;
+  if (events.length >= lenderLimit) return null;
   let deposited = 0n, withdrawn = 0n, recorded = 0n;
   for (const { kind, data } of personalEvents(events, address)) {
     if (data.amount == null || data.shares == null) return null;
@@ -35,7 +44,7 @@ export function positionTotals(events: VaultEvent[], address: string, shares: bi
   return { deposited, withdrawn, earnings: value + withdrawn - deposited };
 }
 
-/** What each shop still has to pay back, from its latest event. Events come newest first. */
+/** What each shop still has to pay back, from its latest event. */
 export function owing(events: VaultEvent[]) {
   const left = new Map<string, bigint>();
   for (const { kind, data } of events) {

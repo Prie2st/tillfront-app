@@ -7,7 +7,9 @@
 // GET  /api/indexer             -> indexer status (see indexer.ts)
 // GET  /api/tills               -> every listed till with its merchant and totals, plus totals for all tills
 // GET  /api/tills/:id/events    -> a till's full event history (?after=<ledger>)
-// GET  /api/capital/events      -> latest vault activity (advances, repayments, deposits…)
+// GET  /api/capital/events      -> latest vault activity (advances, repayments, deposits…), at most 200
+//   ?lender=<address>           -> only that lender's deposits and withdrawals, at most 1000
+// GET  /api/capital/loans       -> the latest loan event of every shop that ever borrowed
 //
 // Env: FAUCET_SECRET (a testnet account holding the token), SPONSOR_SECRET (a
 // funded testnet account that pays fees for passkey wallets), DEPLOYMENT
@@ -31,7 +33,7 @@ import {
 } from "@stellar/stellar-sdk";
 import { MAX_FEE, enqueue, relay, type RelayConfig } from "./relay.js";
 import { steadyFetch } from "./steadyFetch.js";
-import { Indexer } from "./indexer.js";
+import { Indexer, LOAN_KINDS } from "./indexer.js";
 import { commerce } from "./commerce/api.js";
 import { directory, unlistedTills } from "./commerce/listing.js";
 import { CommerceDB } from "./commerce/storage.js";
@@ -222,11 +224,22 @@ app.get("/api/tills/:id/events", async (c) => {
 
 app.get("/api/capital/events", async (c) => {
   if (!indexer) return c.json({ error: "Indexer is off" }, 503);
-  const limit = Math.min(200, Math.max(1, Math.trunc(Number(c.req.query("limit")) || 50)));
-  const kinds = ["deposit", "withdraw", "advance", "repayment", "repaid_in_full", "written_off"];
+  const lender = c.req.query("lender");
+  if (lender !== undefined && !StrKey.isValidEd25519PublicKey(lender) && !isContract(lender)) {
+    return c.json({ error: "Invalid address" }, 400);
+  }
+  const limit = Math.min(lender ? 1000 : 200, Math.max(1, Math.trunc(Number(c.req.query("limit")) || 50)));
   const indexedLedger = await indexer.indexedLedger();
-  const events = await indexer.latestOf(deployment.capital, kinds, limit, indexedLedger);
+  const events = lender
+    ? await indexer.lenderEvents(deployment.capital, lender, limit, indexedLedger)
+    : await indexer.latestOf(deployment.capital, ["deposit", "withdraw", ...LOAN_KINDS], limit, indexedLedger);
   return c.json({ indexedLedger, events, ...(isPartial() && { partial: true }) });
+});
+
+app.get("/api/capital/loans", async (c) => {
+  if (!indexer) return c.json({ error: "Indexer is off" }, 503);
+  const indexedLedger = await indexer.indexedLedger();
+  return c.json({ indexedLedger, events: await indexer.latestLoans(deployment.capital, indexedLedger) });
 });
 
 app.get("/api/health", (c) =>
