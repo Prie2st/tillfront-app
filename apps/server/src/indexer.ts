@@ -11,6 +11,8 @@
 // with topic and data fields flattened into one JSON object.
 //
 // If the next ledger has expired, stop rather than advancing past missing data.
+// The exception is a new local copy: it has nothing to protect, so it starts
+// at the oldest ledger the RPC still has and records what it couldn't read.
 import { DatabaseSync } from "node:sqlite";
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
@@ -64,6 +66,8 @@ export interface StoredEvent {
 
 const MAX_IDS = 5; // contract ids per filter
 const MAX_FILTERS = 5; // filters per request
+/** The oldest ledger expires every few seconds, so a new index starts a little after it. */
+const EXPIRY_MARGIN = 100;
 
 export class Indexer {
   readonly db: DatabaseSync;
@@ -119,15 +123,22 @@ export class Indexer {
     }[];
   }
 
+  /** Ledgers that had already expired when this index was created. */
+  gaps() {
+    return this.db.prepare("SELECT from_ledger AS fromLedger, to_ledger AS toLedger FROM gaps").all() as {
+      fromLedger: number;
+      toLedger: number;
+    }[];
+  }
+
   status() {
     const events = (this.db.prepare("SELECT COUNT(*) AS n FROM events").get() as { n: number }).n;
-    const gaps = this.db.prepare("SELECT from_ledger AS fromLedger, to_ledger AS toLedger FROM gaps").all();
     return {
       indexedLedger: this.indexedLedger(),
       startLedger: this.cfg.startLedger,
       tills: this.tills().length,
       events,
-      gaps,
+      gaps: this.gaps(),
       lastError: this.lastError,
     };
   }
@@ -194,7 +205,9 @@ export class Indexer {
   }
 
   async step(): Promise<boolean> {
-    const batch = await nextWindow(this.cfg, this.indexedLedger(), this.tills().map(t => t.id));
+    const indexed = this.indexedLedger();
+    const gap = indexed === 0 ? await this.expired() : null;
+    const batch = await nextWindow(this.cfg, gap?.toLedger ?? indexed, this.tills().map(t => t.id));
     if (!batch) return true;
     const insert = this.db.prepare(
       "INSERT INTO events (id, ledger, time, tx, contract, kind, subject, data) VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO NOTHING",
@@ -208,13 +221,22 @@ export class Indexer {
         insert.run(e.id, e.ledger, e.time, e.tx, e.contract, e.kind, subject, JSON.stringify(d));
       }
       for (const t of batch.tills) addTill.run(t.id, t.merchant, t.ledger);
+      if (gap) this.db.prepare("INSERT INTO gaps (from_ledger, to_ledger) VALUES (?, ?)").run(gap.fromLedger, gap.toLedger);
       this.setMeta("indexed", String(batch.to));
       this.db.exec("COMMIT");
     } catch (e) {
       this.db.exec("ROLLBACK");
       throw e;
     }
+    if (gap) console.log(`indexer: starting at ledger ${gap.toLedger + 1}, older history has expired`);
     return batch.caughtUp;
+  }
+
+  /** The part of the deployment's history that a new index can no longer read. */
+  private async expired() {
+    const { oldestLedger, latestLedger } = await this.cfg.server.getHealth();
+    if (!(oldestLedger > this.cfg.startLedger)) return null;
+    return { fromLedger: this.cfg.startLedger, toLedger: Math.min(oldestLedger + EXPIRY_MARGIN, latestLedger) - 1 };
   }
 }
 

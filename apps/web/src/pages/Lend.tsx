@@ -7,7 +7,7 @@ import { lenderView } from "../lib/workspaces";
 import { percentage, positionTotals, vaultHistory } from "../lib/lending";
 import { usePoll } from "../components/ui";
 import { CrossChainDeposit } from "../components/CrossChain";
-import { Businesses, VaultActivity } from "../components/VaultActivity";
+import { Businesses, PartialHistory, VaultActivity } from "../components/VaultActivity";
 import { capital, send, usdcSwap } from "../lib/contracts";
 import { tokenBalance } from "../lib/chain";
 import { DEPLOYMENT, EXPLORER_CONTRACT } from "../lib/config";
@@ -152,13 +152,12 @@ function MyMoney({ wallet }: { wallet: Wallet }) {
     [wallet.address],
   );
   const history = usePoll(async () => {
-    const [events, status] = await Promise.all([
+    const [{ events, partial }, status] = await Promise.all([
       vaultHistory(),
       fetch("/api/indexer").then((r) => r.ok ? r.json() : null),
     ]);
-    const complete = status?.startLedger === DEPLOYMENT.startLedger &&
-      status.indexedLedger >= status.startLedger && status.gaps?.length === 0;
-    return { events, complete };
+    const ready = status?.startLedger === DEPLOYMENT.startLedger && status.indexedLedger >= status.startLedger;
+    return { events, ready, partial };
   }, 15000, [wallet.address, p?.shares]);
 
   const mask = useMask();
@@ -173,7 +172,7 @@ function MyMoney({ wallet }: { wallet: Wallet }) {
   const close = () => show(null);
   const max = p.value < p.cash ? p.value : p.cash;
   const changed = () => Promise.all([refresh(), history.refresh()]);
-  const totals = history.data?.complete
+  const totals = history.data?.ready
     ? positionTotals(history.data.events, wallet.address, p.shares, p.value)
     : null;
   // The history trails the balance by a few seconds, so never guess at a gain.
@@ -221,6 +220,7 @@ function MyMoney({ wallet }: { wallet: Wallet }) {
         </Line>
         <Line icon="wallet" guide="available" label="You can cash out now"><Secret>{roundedUsd(max)}</Secret></Line>
       </div>
+      {history.data?.partial && <PartialHistory>Money you added or took out earlier may be missing from these totals.</PartialHistory>}
       <h2>How it works</h2>
       <HowItWorks />
       {modal === "bridge" && (

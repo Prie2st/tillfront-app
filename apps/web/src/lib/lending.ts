@@ -8,10 +8,12 @@ export interface VaultEvent {
 
 export const historyLimit = 200;
 
-export async function vaultHistory(): Promise<VaultEvent[]> {
+/** `partial` means this copy of the API started too late to read the oldest events. */
+export async function vaultHistory(): Promise<{ events: VaultEvent[]; partial: boolean }> {
   const response = await fetch("/api/capital/events?limit=" + historyLimit);
   if (!response.ok) throw Error("Lending activity is unavailable.");
-  return (await response.json()).events;
+  const { events, partial = false } = await response.json();
+  return { events, partial };
 }
 
 export const personalEvents = (events: VaultEvent[], address: string) =>

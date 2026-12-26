@@ -98,7 +98,7 @@ cd mallow-app
 npm run demo
 ```
 
-Open the printed URL. The script installs dependencies, builds the contract clients, prepares a testnet account and starts the API and web app. The local catalogue starts empty. Use the [hosted shop](https://mallowpay.vercel.app/s/orbit-cafe) for the six-product demo or [create a local store](docs/technical-guide.md#try-a-storefront).
+Open the printed URL. The script installs dependencies, builds the contract clients, prepares a testnet account and starts the API and web app. The local catalogue starts empty. Use the [hosted shop](https://mallowpay.vercel.app/s/orbit-cafe) for the six-product demo or [create a local store](docs/technical-guide.md#try-a-storefront). Stellar’s test network keeps about seven days of activity, so a new copy lists only recent shops and lending. The [hosted vault](https://mallowpay.vercel.app/lend) has the full history.
 
 [Build and test the contracts](docs/technical-guide.md#build-and-test-the-contracts) · [Deployment and setup guide](docs/technical-guide.md#how-to-run)
 

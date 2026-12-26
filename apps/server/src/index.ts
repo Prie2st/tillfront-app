@@ -177,6 +177,8 @@ if (indexer instanceof Indexer && !onVercel) {
 }
 
 const isContract = (id: string) => StrKey.isValidContract(id);
+// A new local copy can't read what the RPC has already dropped (see indexer.ts).
+const isPartial = () => indexer instanceof Indexer && indexer.gaps().length > 0;
 
 const storeDB = new CommerceDB(
   [env.VERCEL_ENV ?? "local", deployment.factory, deployment.startLedger].join(":"),
@@ -198,7 +200,9 @@ app.get("/api/tills", async (c) => {
   const indexedLedger = await indexer.indexedLedger();
   // If the owners' choices can't be read, this fails instead of listing everyone.
   const [rows, unlisted] = await Promise.all([indexer.tillTotals(indexedLedger), unlistedTills(storeDB)]);
-  return c.json({ indexedLedger, ...directory(rows, unlisted) });
+  const { totals, ...listed } = directory(rows, unlisted);
+  // Totals claim to cover every till, so leave them out when some are missing.
+  return c.json({ indexedLedger, ...listed, ...(isPartial() ? { partial: true } : { totals }) });
 });
 
 app.get("/api/tills/:id/events", async (c) => {
@@ -208,6 +212,10 @@ app.get("/api/tills/:id/events", async (c) => {
   const afterLedger = Number(c.req.query("after") ?? 0);
   if (!Number.isSafeInteger(afterLedger) || afterLedger < 0) return c.json({ error: "Invalid ledger" }, 400);
   const indexedLedger = await indexer.indexedLedger();
+  // Tills opened before a partial index began aren't followed. The app then reads the RPC itself.
+  if (isPartial() && indexer instanceof Indexer && !indexer.tills().some((till) => till.id === id)) {
+    return c.json({ error: "Full history unavailable" }, 503);
+  }
   const events = await indexer.eventsOf(id, { afterLedger, through: indexedLedger });
   return c.json({ indexedLedger, events });
 });
@@ -218,7 +226,7 @@ app.get("/api/capital/events", async (c) => {
   const kinds = ["deposit", "withdraw", "advance", "repayment", "repaid_in_full", "written_off"];
   const indexedLedger = await indexer.indexedLedger();
   const events = await indexer.latestOf(deployment.capital, kinds, limit, indexedLedger);
-  return c.json({ indexedLedger, events });
+  return c.json({ indexedLedger, events, ...(isPartial() && { partial: true }) });
 });
 
 app.get("/api/health", (c) =>

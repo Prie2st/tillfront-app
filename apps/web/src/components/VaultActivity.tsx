@@ -16,12 +16,17 @@ interface TillRow {
   orders: number;
 }
 
+/** Shown when this copy of the app was set up after Stellar dropped the vault's first events. */
+export function PartialHistory({ children }: { children: string }) {
+  return <p className="muted small">{children} Stellar’s test network only keeps about 7 days of activity.</p>;
+}
+
 export function VaultActivity({ address }: { address?: string }) {
   const [mine, setMine] = useState(!!address);
   const mask = useMask();
   const { data, error, refresh } = usePoll(vaultHistory, 15000, []);
   if (!data) return <LoadState label="activity" error={error} retry={refresh} />;
-  const events = mine && address ? personalEvents(data, address) : data;
+  const events = mine && address ? personalEvents(data.events, address) : data.events;
   return (
     <>
       {address && (
@@ -50,6 +55,7 @@ export function VaultActivity({ address }: { address?: string }) {
           ))}
         </ul>
       )}
+      {data.partial && <PartialHistory>Older activity isn’t shown here.</PartialHistory>}
     </>
   );
 }
@@ -57,14 +63,14 @@ export function VaultActivity({ address }: { address?: string }) {
 export function Businesses() {
   const { data, error, refresh } = usePoll(
     async () => {
-      const [response, events] = await Promise.all([fetch("/api/tills"), vaultHistory().catch(() => [])]);
+      const [response, { events }] = await Promise.all([fetch("/api/tills"), vaultHistory().catch(() => ({ events: [] }))]);
       if (!response.ok) throw Error("Businesses are unavailable.");
-      const directory: { tills: TillRow[]; unlisted: number } = await response.json();
+      const directory: { tills: TillRow[]; unlisted: number; partial?: boolean } = await response.json();
       const debts = owing(events);
       const tills = await Promise.all(directory.tills.map(async (t) => ({
         ...t, owes: debts.get(t.till) ?? 0n, name: await tillInfo(t.till).then((i) => i.name).catch(() => null),
       })));
-      return { tills, unlisted: directory.unlisted };
+      return { tills, unlisted: directory.unlisted, partial: !!directory.partial };
     },
     30000,
     [],
@@ -74,7 +80,7 @@ export function Businesses() {
   return (
     <div className="merchants">
       <p data-guide="businesses">Every shop here can borrow from the vault once it has regular sales. You lend to the vault, not to one shop.</p>
-      {data.tills.length === 0 && <p>No shops yet.</p>}
+      {data.tills.length === 0 && <p>{data.partial ? "No new shops yet." : "No shops yet."}</p>}
       <table className="table">
         <thead>
           <tr>
@@ -101,10 +107,11 @@ export function Businesses() {
         </tbody>
       </table>
       <p className="muted small">
-        All-time sales in test USDC. Still owes includes the fee.
+        {data.partial ? "Sales" : "All-time sales"} in test USDC. Still owes includes the fee.
         {hidden > 0 && ` ${hidden} unnamed ${hidden === 1 ? "till" : "tills"} with no sales ${hidden === 1 ? "isn’t" : "aren’t"} listed.`}
         {data.unlisted > 0 && ` ${data.unlisted} ${data.unlisted === 1 ? "business chose" : "businesses chose"} not to be listed.`}
       </p>
+      {data.partial && <PartialHistory>Shops that opened earlier aren’t shown here.</PartialHistory>}
     </div>
   );
 }

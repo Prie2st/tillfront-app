@@ -48,6 +48,45 @@ test("an incomplete window writes nothing and expired ledgers cannot be skipped"
   assert.equal(index.status().events, 2);
 });
 
+test("a new local index starts where the RPC's history does and records what it missed", async (t) => {
+  const { cfg, rpcStub, health, till } = fixture();
+  // The deployment is older than anything the RPC still has.
+  health.oldestLedger = 5;
+  health.latestLedger = 400;
+  const starts: number[] = [];
+  const getEvents = rpcStub.getEvents.bind(rpcStub);
+  rpcStub.getEvents = async (request) => {
+    starts.push(request.startLedger);
+    const core = request.filters[0].contractIds.includes(cfg.factory);
+    if (rpcStub.fail) throw new Error("RPC failed");
+    const { events } = await getEvents({ ...request, startLedger: 10 });
+    return { latestLedger: health.latestLedger, events: request.startLedger > 200 ? [] : events.map((e) => ({ ...e, ledger: core ? 150 : 160 })) };
+  };
+  const index = new Indexer({ ...cfg, startLedger: 2, dbPath: ":memory:" });
+  t.after(() => index.db.close());
+
+  // A failed first read records nothing, so the next try starts over.
+  rpcStub.fail = true;
+  await assert.rejects(index.step(), /RPC failed/);
+  assert.deepEqual(index.gaps(), []);
+  assert.equal(index.indexedLedger(), 0);
+
+  rpcStub.fail = false;
+  starts.length = 0;
+  assert.equal(await index.step(), true);
+  assert.deepEqual([...new Set(starts)], [105]); // oldest ledger plus the safety margin
+  assert.deepEqual(index.status().gaps.map((g) => ({ ...g })), [{ fromLedger: 2, toLedger: 104 }]);
+  assert.equal(index.indexedLedger(), 400);
+  assert.deepEqual(index.tills().map((row) => row.id), [till]);
+  assert.equal(index.eventsOf(till).length, 1);
+
+  // Once it holds data, it still refuses to skip anything.
+  health.oldestLedger = 500;
+  health.latestLedger = 600;
+  await assert.rejects(index.step(), /History gap: need ledger 401/);
+  assert.equal(index.gaps().length, 1);
+});
+
 test("Postgres rolls back failed writes, deduplicates concurrent syncs and resumes after restart",
   { skip: !process.env.TEST_DATABASE_URL }, async (t) => {
     const { cfg, payment, till, health } = fixture();

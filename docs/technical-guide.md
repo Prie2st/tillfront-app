@@ -100,9 +100,9 @@ The public Stellar RPC keeps about seven days of contract events. The [indexer](
 2. Production runs a daily sync via Vercel Cron (scheduled in the 03:00 UTC hour). History requests also refresh the index. Monitor the ledger and cron results, and enable database backups. A failed database connection returns HTTP 503 without switching to temporary storage.
 3. If the next ledger has expired, indexing stops at the last complete window. Use an RPC with the missing range or restore a more recent complete backup before retrying. Never advance the checkpoint past missing events.
 
-**Locally**, the API defaults to a SQLite file with continuous polling. For the PostgreSQL integration test, point `TEST_DATABASE_URL` at a disposable database and run `npm test -w @mallow/server`.
+**Locally**, the API defaults to a SQLite file with continuous polling. A new copy starts at the oldest ledger the RPC still has. It reports the missing range under `gaps` in `GET /api/indexer`, and the lender pages say that older shops and activity aren't shown. The hosted app has the full history. A local copy left off for more than about seven days stops at its last complete ledger; delete `apps/server/data/index-testnet.db` to start a new index. For the PostgreSQL integration test, point `TEST_DATABASE_URL` at a disposable database and run `npm test -w @mallow/server`.
 
-Endpoints: `GET /api/indexer` (status), `GET /api/tills` (every listed till with all-time sales, tips, refunds and orders, plus combined totals for all tills), `GET /api/tills/:id/events` (a till's full history), `GET /api/capital/events` (advances, repayments, deposits, withdrawals).
+Endpoints: `GET /api/indexer` (status), `GET /api/tills` (every listed till with all-time sales, tips, refunds and orders, plus combined totals for all tills), `GET /api/tills/:id/events` (a till's full history), `GET /api/capital/events` (advances, repayments, deposits, withdrawals). With a partial local index, the lists carry `partial: true`, the totals are left out, and a till opened before the index began returns HTTP 503 so the app reads the RPC instead.
 
 The app reads a till's history from the indexer and fills in the last few seconds from the RPC, so activity, receipts and CSV exports cover the till's whole life. If the API isn't running it falls back to the RPC alone and says so on the page. The lender page lists merchants with their sales, except those who chose not to be listed, and the vault's activity.
 
@@ -199,7 +199,7 @@ Needs only **Node.js 22.13+** (no Rust, no Stellar CLI, no wallet). It:
 
 Open `/app`, choose **Try the demo** or a passkey, then pick **Seller** or **Lender**. Use the workspace switcher to move between them with the same wallet. The app remembers your last workspace. If you used two different wallets before this update, open the wallet menu to access the other saved wallet. Checkout keeps a separate customer session.
 
-Open `/merchant` directly to create a till, ring up a sale and pay from the QR screen. Open `/lend` to explore the pool or manage your position. Earnings are shown only when the available vault history covers the deployment and reconciles to your current shares. The activity endpoint returns at most 200 events. At that limit, Mallow withholds the earnings total because earlier deposits might be missing.
+Open `/merchant` directly to create a till, ring up a sale and pay from the QR screen. Open `/lend` to explore the pool or manage your position. Earnings are shown only when the available vault history reconciles to your current shares. A local copy that started after the deployment's first week adds a note that earlier deposits may be missing. The activity endpoint returns at most 200 events. At that limit, Mallow withholds the earnings total because earlier deposits might be missing.
 
 ### Try a storefront
 
