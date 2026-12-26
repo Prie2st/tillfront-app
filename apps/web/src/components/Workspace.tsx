@@ -51,7 +51,7 @@ const roles = [
   { name: "seller", title: "Seller", image: "advance-register", action: "Run a business",
     description: "Sell online or in person, manage orders and get cash advances." },
   { name: "lender", title: "Lender", image: "lender-shop", action: "Lend to shops",
-    description: "Add money to a shared pot and earn when shops pay back." },
+    description: "Add money to a shared vault and earn when shops pay back." },
 ] as const;
 
 export function WorkspaceOptions({ current, close }: { current?: WorkspaceName; close?: () => void }) {
@@ -95,7 +95,7 @@ const sellerSections = [
 
 const lenderSections = [
   ["/lend", "home", "My money"],
-  ["/lend?view=businesses", "shop", "Shops"],
+  ["/lend?view=vault", "lend", "Vault"],
   ["/lend?view=activity", "activity", "Activity"],
 ] as const;
 
@@ -117,7 +117,7 @@ export function Workspace({ children, account, current }: {
     ? (view === "store" && (tab === "Orders" || tab === "Analytics")
         ? "/merchant?view=store&tab=" + tab
         : sellerSections.find(([url]) => url === "/merchant?view=" + view)?.[0] ?? "/merchant")
-    : lenderView(view) === "portfolio" ? "/lend" : "/lend?view=" + view;
+    : lenderView(view) === "portfolio" ? "/lend" : "/lend?view=" + lenderView(view);
   const title = seller ? "Seller" : "Lender";
   return (
     <div className="workspace">
@@ -139,7 +139,7 @@ export function Workspace({ children, account, current }: {
             <Link
               key={icon}
               to={url}
-              data-guide={"nav-" + (icon === "shop" && !seller ? "businesses" : icon === "shop" ? "store" : icon)}
+              data-guide={"nav-" + (icon === "shop" ? "store" : icon)}
               className={seller && ["settings", "orders", "analytics"].includes(icon) ? "wide-only" : undefined}
               aria-current={active === url ? "page" : undefined}
               data-subview={seller && icon === "shop" && view === "store" ? true : undefined}

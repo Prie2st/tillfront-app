@@ -12,7 +12,7 @@ const CAPITAL_ERRORS: Record<number, string> = {
   5: "You already have an open advance.",
   6: "There's no open advance.",
   7: "That's above your advance limit.",
-  8: "The shared pot doesn't have that much cash right now. Try a smaller amount.",
+  8: "The vault doesn't have that much cash right now. Try a smaller amount.",
   9: "That's more than your lending balance.",
   10: "This till is blocked from new advances.",
   11: "That's more than what's owed.",

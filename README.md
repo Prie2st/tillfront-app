@@ -46,9 +46,9 @@ A tour opens the first time you use each workspace. Choose **Guide** to see it a
 
 ### Follow the money
 
-Choose **Seller workspace → Lender workspace** above the navigation to keep the same wallet. Under **My money**, choose **Add money**, check **Earned so far**, then choose **Cash out** and **Use full amount** to leave. **Shops** shows who still owes money. **Activity** separates your transactions from everyone else’s.
+Choose **Seller workspace → Lender workspace** above the navigation to keep the same wallet. Under **My money**, choose **Add money**, check **Earned so far**, then choose **Cash out** and **Use full amount** to leave. **Vault** shows everyone’s money together and which shops still owe some of it. **Activity** separates your transactions from everyone else’s.
 
-You can also open the [lending vault](https://mallowpay.vercel.app/lend) and inspect **Shops** and **Activity** without connecting a wallet. The app calls the vault a shared pot. Lenders deposit test USDC for shares in it. The vault funds advances and collects fees as shops repay. [See the vault screenshot](docs/screenshots/vault.png).
+You can also open the [lending vault](https://mallowpay.vercel.app/lend) and inspect **Shops** and **Activity** without connecting a wallet. Lenders deposit test USDC for shares in the vault. The vault funds advances and collects fees as shops repay. [See the vault screenshot](docs/screenshots/vault.png).
 
 On the [live deployment](deployments/testnet.json), a shop needs sales in at least two of the last four hourly periods to qualify. An eligible shop can draw up to half its recent sales, subject to available cash and a 5,000 USDC cap.
 

@@ -24,10 +24,11 @@ export function Lend() {
   if (view === "activity") return (
     <section><h1>Activity</h1><VaultActivity address={wallet.address} /></section>
   );
-  if (view === "businesses") return (
+  if (view === "vault") return (
     <section>
-      <h1>Shops</h1>
-      <Pot />
+      <h1>Vault</h1>
+      <VaultFunds total />
+      <h2>Shops</h2>
       <Businesses />
     </section>
   );
@@ -36,7 +37,7 @@ export function Lend() {
 
 export function PublicVault({ connect }: { connect: ReactNode }) {
   const [tab, setTab] = useState("How it works");
-  const { data: v, error, refresh } = usePot();
+  const { data: v, error, refresh } = useVault();
   return (
     <>
       <SimpleHeader>
@@ -50,15 +51,9 @@ export function PublicVault({ connect }: { connect: ReactNode }) {
             <span>View on Stellar</span> <Icon name="up" />
           </a>
         </div>
-        {v ? (
-          <div className="balance">
-            <span>In the shared pot</span>
-            <strong>{roundedUsd(v.assets)}</strong>
-            <small>Test USDC from everyone who lends</small>
-          </div>
-        ) : <LoadState label="the shared pot" error={error} retry={refresh} />}
+        {v ? <VaultTotal assets={v.assets} /> : <LoadState label="the vault" error={error} retry={refresh} />}
         <div className="center connect">
-          <p>Add money, help shops grow and share the fees they pay. Cash out whenever the pot has the cash.</p>
+          <p>Add money, help shops grow and share the fees they pay. Cash out whenever the vault has the cash.</p>
           {connect}
         </div>
         <div className="tabs">
@@ -67,14 +62,24 @@ export function PublicVault({ connect }: { connect: ReactNode }) {
           ))}
         </div>
         <section className="reveal" key={tab}>
-          {tab === "Shops" ? <><Pot /><Businesses /></> : tab === "Activity" ? <VaultActivity /> : <HowItWorks />}
+          {tab === "Shops" ? <><VaultFunds /><Businesses /></> : tab === "Activity" ? <VaultActivity /> : <HowItWorks />}
         </section>
       </div>
     </>
   );
 }
 
-function usePot() {
+function VaultTotal({ assets }: { assets: bigint }) {
+  return (
+    <div className="balance">
+      <span>Total in the vault</span>
+      <strong><Secret>{roundedUsd(assets)}</Secret></strong>
+      <small>Test USDC from everyone who lends</small>
+    </div>
+  );
+}
+
+function useVault() {
   return usePoll(
     async () => {
       const c = capital();
@@ -92,13 +97,14 @@ function usePot() {
 }
 
 /** Where everyone's money is right now. */
-function Pot() {
-  const { data: v, error, refresh } = usePot();
-  if (!v) return <LoadState label="the shared pot" error={error} retry={refresh} />;
+function VaultFunds({ total = false }: { total?: boolean }) {
+  const { data: v, error, refresh } = useVault();
+  if (!v) return <LoadState label="the vault" error={error} retry={refresh} />;
   return (
-    <div>
+    <div className="summary">
+      {total && <VaultTotal assets={v.assets} />}
       <Line icon="shop" label="Lent to shops now"><Secret>{roundedUsd(v.receivable)}</Secret></Line>
-      <Line icon="wallet" label="Still in the shared pot" hint="Ready to lend or cash out"><Secret>{roundedUsd(v.cash)}</Secret></Line>
+      <Line icon="wallet" label="Ready to lend or cash out"><Secret>{roundedUsd(v.cash)}</Secret></Line>
       <Line icon="advance" label="Growth since launch" hint="Fees from shops, less any losses">
         {percentage(v.assets - v.shares, v.shares)}
       </Line>
@@ -110,9 +116,9 @@ function HowItWorks() {
   return (
     <>
       <ol className="how">
-        <li><b>You add money</b><span>It goes into a pot you share with other lenders.</span></li>
-        <li><b>Shops borrow from the pot</b><span>Only shops with regular sales can. This is checked automatically, so you don’t pick a shop.</span></li>
-        <li><b>Shops pay back a little extra</b><span>{cfg.repay_bps / 100}% of each sale goes back into the pot, until they’ve repaid what they borrowed plus a {fee} fee.</span></li>
+        <li><b>You add money</b><span>It goes into a vault you share with other lenders.</span></li>
+        <li><b>Shops borrow from the vault</b><span>Only shops with regular sales can. This is checked automatically, so you don’t pick a shop.</span></li>
+        <li><b>Shops pay back a little extra</b><span>{cfg.repay_bps / 100}% of each sale goes back into the vault, until they’ve repaid what they borrowed plus a {fee} fee.</span></li>
         <li><b>You share the fee</b><span>Your balance grows by itself. Cash out part or all of it when you like.</span></li>
       </ol>
       <p className="notice small">
@@ -179,7 +185,7 @@ function MyMoney({ wallet }: { wallet: Wallet }) {
     <>
       <h1>My money</h1>
       <div className="balance" data-guide="balance">
-        <span>Your money in the shared pot</span>
+        <span>Your money in the vault</span>
         <strong><Secret>{roundedUsd(p.value)}</Secret></strong>
         <small title={mask(exact(p.bal))}><Secret>{roundedUsd(p.bal)}</Secret> test USDC in your wallet</small>
       </div>
@@ -246,7 +252,7 @@ function MyMoney({ wallet }: { wallet: Wallet }) {
               )}
             </>
           )}
-          after={<p className="small">Your money is in the shared pot. You can cash out from My money.</p>}
+          after={<p className="small">Your money is in the vault. You can cash out from My money.</p>}
           submit={async (amount) => {
             const r = await send(capital(wallet).deposit({ lp: wallet.address, amount }), wallet);
             void changed();
@@ -263,7 +269,7 @@ function MyMoney({ wallet }: { wallet: Wallet }) {
           action="Cash out"
           summary={(amount) => (
             <>
-              <Line label="Left in the shared pot">{roundedUsd(p.value > amount ? p.value - amount : 0n)}</Line>
+              <Line label="Left in the vault">{roundedUsd(p.value > amount ? p.value - amount : 0n)}</Line>
               <p>
                 {p.value <= p.cash
                   ? "The money goes to your wallet. To stop lending, choose Use full amount."
@@ -294,7 +300,7 @@ function MyMoney({ wallet }: { wallet: Wallet }) {
           max={p.xbal}
           initial={fromUnits(p.xbal, 2, 7).replaceAll(",", "")}
           summary={() => (
-            <p>Your USDC changes one-to-one into test USDC and goes into the shared pot. If a shop never pays back, lenders share the loss.</p>
+            <p>Your USDC changes one-to-one into test USDC and goes into the vault. If a shop never pays back, lenders share the loss.</p>
           )}
           submit={async (amount) => {
             const r = await send(

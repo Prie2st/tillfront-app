@@ -4,7 +4,7 @@ const home = "Mallow — Point of sale on Stellar";
 const seller: Record<string, string> = {
   store: "Store", activity: "Activity", advance: "Cash advances", shop: "Shop settings",
 };
-const lender: Record<string, string> = { businesses: "Shops", activity: "Lending activity" };
+const lender: Record<string, string> = { vault: "Vault", businesses: "Vault", activity: "Lending activity" };
 
 /** What a page is called in browser tabs, history and screen readers. */
 export function pageTitle(pathname: string, search = "") {

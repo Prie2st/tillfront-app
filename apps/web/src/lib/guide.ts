@@ -22,7 +22,7 @@ export const topics = (t: Terms): Record<WorkspaceName, Topic[]> => ({
         "If your wallet is empty, choose Get $25 in test USDC.",
         "Enter an amount and confirm.",
       ],
-      note: `Your money joins a pot you share with other lenders. Shops borrow from it and pay back a flat ${t.fee} fee, which lenders share. If a shop never pays back, lenders share that loss.`,
+      note: `Your money joins a vault you share with other lenders. Shops borrow from it and pay back a flat ${t.fee} fee, which lenders share. If a shop never pays back, lenders share that loss.`,
       show: { to: "/lend", at: "deposit" },
     },
     {
@@ -38,7 +38,7 @@ export const topics = (t: Terms): Record<WorkspaceName, Topic[]> => ({
     {
       question: "Why can’t I cash out everything?",
       steps: [
-        "Some of the money may be lent to shops. You can take out what’s left in the pot.",
+        "Some of the money may be lent to shops. You can take out what’s left in the vault.",
         "You can cash out now shows how much that is.",
         "More frees up each time a shop makes a sale and pays back.",
       ],
@@ -56,11 +56,11 @@ export const topics = (t: Terms): Record<WorkspaceName, Topic[]> => ({
     {
       question: "Can I choose which shop to help?",
       steps: [
-        "No. You lend to the shared pot, and any shop with regular sales can borrow from it.",
-        "Shops lists them, and shows who still owes money.",
+        "No. You lend to the vault, and any shop with regular sales can borrow from it.",
+        "Vault lists them, and shows who still owes money.",
       ],
       note: "To follow every loan and payment, open Activity and choose Everyone.",
-      show: { to: "/lend?view=businesses", at: "businesses" },
+      show: { to: "/lend?view=vault", at: "businesses" },
     },
   ],
   seller: [
@@ -143,7 +143,7 @@ export const tours = (t: Terms): Record<WorkspaceName, Stop[]> => ({
   lender: [
     { to: "/lend", at: "deposit", title: "Lend to shops", text: `${t.press} Add money. Shops borrow it and pay back a ${t.fee} fee, which you share with other lenders. If your wallet is empty, choose Get $25 in test USDC first.` },
     { to: "/lend", at: "cash-out", title: "Get your money back", text: `${t.press} Cash out to take out some or all of it. The button stays grey until you add money.` },
-    { to: "/lend", at: "nav-businesses", title: "See the shops", text: `${t.press} Shops to see who uses Mallow and who still owes money.` },
+    { to: "/lend", at: "nav-lend", title: "See the vault", text: `${t.press} Vault to see everyone’s money together, and which shops still owe some of it.` },
     { to: "/lend", at: "guide", title: "Need help later?", text: `${t.press} Guide for answers to common questions, or to take this tour again.` },
   ],
   seller: [

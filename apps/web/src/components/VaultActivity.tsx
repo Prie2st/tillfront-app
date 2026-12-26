@@ -73,7 +73,7 @@ export function Businesses() {
   const { listed, hidden } = rankBusinesses(data.tills);
   return (
     <div className="merchants">
-      <p data-guide="businesses">Every shop here can borrow from the shared pot once it has regular sales. You lend to the pot, not to one shop.</p>
+      <p data-guide="businesses">Every shop here can borrow from the vault once it has regular sales. You lend to the vault, not to one shop.</p>
       {data.tills.length === 0 && <p>No shops yet.</p>}
       <table className="table">
         <thead>

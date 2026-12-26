@@ -36,7 +36,7 @@ test("each workspace screen has its own title", () => {
   assert.equal(pageTitle("/merchant/"), "My till · Mallow");
   assert.equal(pageTitle("/merchant", "?view=store&tab=Orders"), "Orders · Mallow");
   assert.equal(pageTitle("/merchant/sale"), "New sale · Mallow");
-  assert.equal(pageTitle("/lend", "?view=businesses"), "Shops · Mallow");
+  assert.equal(pageTitle("/lend", "?view=vault"), "Vault · Mallow");
   assert.equal(pageTitle("/lend", "?view=unknown"), "Lend to shops · Mallow");
   assert.equal(pageTitle("/"), "Mallow — Point of sale on Stellar");
 });
