@@ -4,8 +4,8 @@ export type BusinessSlot = Exclude<Role, "customer">;
 export type WorkspaceName = "seller" | "lender";
 
 export const destinations = { seller: "/merchant", lender: "/lend" } as const;
-export const activeSlotKey = "tillfront.session.business";
-export const lastWorkspaceKey = "tillfront.session.workspace";
+export const activeSlotKey = "mallow.session.business";
+export const lastWorkspaceKey = "mallow.session.workspace";
 
 // Old installations may have two independent wallets. Keep their original
 // storage slots intact. A workspace change must never choose a different signer.
@@ -14,10 +14,10 @@ export function initialSlot(path: string, storage: Pick<Storage, "getItem">): Bu
   if (saved === "merchant" || saved === "lender") return saved;
   const preferred = path === "/lend" ? "lender" : "merchant";
   const other = preferred === "merchant" ? "lender" : "merchant";
-  const connected = (slot: BusinessSlot) => storage.getItem("tillfront.session." + slot);
+  const connected = (slot: BusinessSlot) => storage.getItem("mallow.session." + slot);
   if (connected(preferred)) return preferred;
   if (connected(other)) return other;
-  return !storage.getItem("tillfront.demo." + preferred) && storage.getItem("tillfront.demo." + other)
+  return !storage.getItem("mallow.demo." + preferred) && storage.getItem("mallow.demo." + other)
     ? other : preferred;
 }
 

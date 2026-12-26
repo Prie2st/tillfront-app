@@ -9,7 +9,13 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 NETWORK="${NETWORK:-testnet}"
-ADMIN="${ADMIN:-tillfront-admin}"
+# Identities created before the rename are called tillfront-admin.
+if [ -z "${ADMIN:-}" ]; then
+  ADMIN=mallow-admin
+  if ! stellar keys address mallow-admin >/dev/null 2>&1 && stellar keys address tillfront-admin >/dev/null 2>&1; then
+    ADMIN=tillfront-admin
+  fi
+fi
 OUT="deployments/$NETWORK.json"
 FACTORY=$(node -e "console.log(require('./$OUT').factory)")
 

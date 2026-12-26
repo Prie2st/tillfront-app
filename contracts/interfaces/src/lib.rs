@@ -1,4 +1,4 @@
-//! Shared types and cross-contract interfaces for Tillfront.
+//! Shared types and cross-contract interfaces for Mallow.
 //!
 //! * [`blend`] mirrors the part of the Blend v2 lending pool interface that a
 //!   Till uses to earn yield on idle balances. Field names and types were read

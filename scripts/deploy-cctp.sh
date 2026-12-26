@@ -10,13 +10,19 @@
 # Usage: ./scripts/deploy-cctp.sh
 # Environment (all optional):
 #   NETWORK        testnet (default)
-#   ADMIN          stellar CLI identity (default: tillfront-admin)
+#   ADMIN          stellar CLI identity (default: mallow-admin)
 #   SWAP_RESERVE   till tokens to put in the swap, in stroops (default 400000000 = 40 USDC)
 # Addresses: https://developers.circle.com/cctp/references/stellar-contracts
 set -euo pipefail
 cd "$(dirname "$0")/.."
 NETWORK="${NETWORK:-testnet}"
-ADMIN="${ADMIN:-tillfront-admin}"
+# Identities created before the rename are called tillfront-admin.
+if [ -z "${ADMIN:-}" ]; then
+  ADMIN=mallow-admin
+  if ! stellar keys address mallow-admin >/dev/null 2>&1 && stellar keys address tillfront-admin >/dev/null 2>&1; then
+    ADMIN=tillfront-admin
+  fi
+fi
 SWAP_RESERVE="${SWAP_RESERVE:-400000000}"
 OUT="deployments/$NETWORK.json"
 [ "$NETWORK" = testnet ] || { echo "Only testnet is set up here."; exit 1; }
@@ -40,7 +46,7 @@ if [ "$CCTP_USDC" = "$TOKEN" ]; then
 else
   say "Deploying USDC swap ($CCTP_USDC -> $TOKEN)"
   SWAP=$(stellar contract deploy --network "$NETWORK" --source-account "$ADMIN" \
-    --wasm wasm/tillfront_usdc_swap.wasm --alias tillfront-usdc-swap \
+    --wasm wasm/tillfront_usdc_swap.wasm --alias mallow-usdc-swap \
     -- --admin "$ADMIN_ADDR" --from "$CCTP_USDC" --to "$TOKEN")
   echo "swap=$SWAP"
   say "Funding the swap reserve ($SWAP_RESERVE)"

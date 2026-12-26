@@ -125,7 +125,7 @@ process.on("SIGINT", () => stop(0));
 process.on("SIGTERM", () => stop(0));
 
 say(`Starting the API on port ${apiPort} (faucet, fee relayer, event indexer)…`);
-start("api", ["run", "start", "-w", "@tillfront/server"], {
+start("api", ["run", "start", "-w", "@mallow/server"], {
   PORT: String(apiPort),
   FAUCET_SECRET: keys.faucet,
   SPONSOR_SECRET: keys.sponsor,
@@ -148,7 +148,7 @@ const webReady = new Promise((resolve) => {
   start(
     "web",
     // --bypass-lock: allow it next to another Vite dev server of this project.
-    ["run", "dev", "-w", "@tillfront/web", "--", "--port", String(webPort), "--strictPort", "--bypass-lock"],
+    ["run", "dev", "-w", "@mallow/web", "--", "--port", String(webPort), "--strictPort", "--bypass-lock"],
     { API_PORT: String(apiPort) },
     (text) => {
       if (text.replace(/\x1b\[[0-9;]*m/g, "").includes(`:${webPort}/`)) resolve(true);

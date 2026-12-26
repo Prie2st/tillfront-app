@@ -51,6 +51,7 @@ export function explain(error: unknown, source: ErrorSource = "other"): string {
     return "This passkey couldn’t verify ownership of the wallet.";
   if (/no passkey wallet|smart account contract not found/i.test(msg))
     return "We couldn’t find a wallet for this passkey.";
+  if (/\bRP ID\b/i.test(msg)) return "This browser can’t use a passkey from another address. Open the site where you created it.";
   if (/notallowed|abort|cancel|user rejected|user denied/i.test(msg))
     return source === "passkey" ? "Your passkey request was cancelled or timed out." : "The request was cancelled.";
   if (source === "passkey" && /not supported|notsupported|publickeycredential/i.test(msg))

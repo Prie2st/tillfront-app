@@ -1,5 +1,5 @@
 {
-  "name": "tillfront",
+  "name": "mallow",
   "private": true,
   "version": "0.1.0",
   "description": "Point of sale on Stellar: get paid by QR or tap, earn yield on idle balance, unlock cash advances repaid from sales.",
@@ -17,8 +17,8 @@
     "test:contracts": "bash scripts/test.sh",
     "bindings": "bash scripts/bindings.sh",
     "build:clients": "npm run build --workspaces --if-present",
-    "keeper": "npm run start -w @tillfront/keeper",
-    "web": "npm run dev -w @tillfront/web",
-    "api": "npm run start -w @tillfront/server"
+    "keeper": "npm run start -w @mallow/keeper",
+    "web": "npm run dev -w @mallow/web",
+    "api": "npm run start -w @mallow/server"
   }
 }

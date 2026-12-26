@@ -7,7 +7,7 @@ import { saveCurrency, isCurrency } from "../lib/fx";
 import { shortAddr } from "../lib/money";
 import { tillInfo } from "../lib/tillinfo";
 
-const PAIRED = "tillfront.terminal";
+const PAIRED = "mallow.terminal";
 
 /** The till a staff phone was paired with, if any. */
 export const pairedTill = () => localStorage.getItem(PAIRED);

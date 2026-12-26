@@ -7,6 +7,7 @@
 //
 // Loaded lazily so pages that don't use passkeys don't pay for the bundle.
 import type { contract } from "@stellar/stellar-sdk";
+import { Buffer } from "buffer";
 import { HORIZON_URL, NETWORK_PASSPHRASE, RPC_URL } from "./config";
 import { approving } from "./approval";
 import type { Role, Wallet } from "./wallet";
@@ -24,16 +25,39 @@ export class PasskeyLoadError extends Error {}
 
 type WebAuthn = typeof import("@simplewebauthn/browser");
 
-function kitConfig(storage: import("smart-account-kit").StorageAdapter, webauthn: WebAuthn) {
+// A passkey belongs to the address it was created on. Each site lists the other
+// in /.well-known/webauthn, so browsers let either one use both kinds.
+const sites = ["mallowpay.vercel.app", "stellarhacks-six.vercel.app"];
+/** The other address whose passkeys work here, if this is one of ours. */
+export const otherSite = sites.includes(location.hostname) ? sites.find((s) => s !== location.hostname) : undefined;
+/** Remembers which address a wallet's passkey belongs to. Unset means this one. */
+const siteKey = (address: string) => "mallow.passkey.site." + address;
+
+/** Passkeys made before the rename say "Tillfront" in the person's password manager. */
+function relabel(userHandle: string | undefined, rpId = location.hostname) {
+  const old = userHandle && /^Tillfront ([^:]+):(\d+):/.exec(Buffer.from(userHandle, "base64").toString());
+  const api = PublicKeyCredential as unknown as {
+    signalCurrentUserDetails?: (d: { rpId: string; userId: string; name: string; displayName: string }) => Promise<void>;
+  };
+  if (!old || !api.signalCurrentUserDetails) return;
+  const name = `Mallow ${old[1]} — ${new Date(Number(old[2])).toLocaleString()}`;
+  api.signalCurrentUserDetails({ rpId, userId: userHandle, name, displayName: name }).catch(() => {});
+}
+
+function kitConfig(storage: import("smart-account-kit").StorageAdapter, webauthn: WebAuthn, site?: string | null) {
   const { startAuthentication, startRegistration, WebAuthnAbortService } = webauthn;
   const abort = () => WebAuthnAbortService.cancelCeremony();
   return {
     // The kit's own browser calls, wrapped only to report when a prompt is open.
     webAuthn: {
       startRegistration: (o: Parameters<typeof startRegistration>[0]) => approving(() => startRegistration(o), abort),
-      startAuthentication: (o: Parameters<typeof startAuthentication>[0]) =>
-        approving(() => startAuthentication(o), abort),
+      startAuthentication: async (o: Parameters<typeof startAuthentication>[0]) => {
+        const result = await approving(() => startAuthentication(o), abort);
+        relabel(result.response.userHandle, o.optionsJSON.rpId);
+        return result;
+      },
     },
+    ...(site ? { rpId: site } : {}),
     rpcUrl: RPC_URL,
     networkPassphrase: NETWORK_PASSPHRASE,
     accountWasmHash: ACCOUNT_WASM_HASH,
@@ -82,7 +106,7 @@ export async function restorePasskeyWallet(role: Role, address: string): Promise
   const storage = new PasskeyStorage(role);
   try {
     if (!(await storage.canRestore(address))) return null;
-    const k = new SmartAccountKit(kitConfig(storage, webauthn));
+    const k = new SmartAccountKit(kitConfig(storage, webauthn, localStorage.getItem(siteKey(address))));
     const result = await k.connectWallet({ prompt: false });
     return result?.contractId === address ? toWallet(k, address, storage) : null;
   } finally {
@@ -108,7 +132,12 @@ export async function createPasskeyWallet(role: Role, remember: boolean, onSaved
 }
 
 /** Keep discovery inside the SDK call that holds the fresh WebAuthn proof. */
-export async function connectExistingPasskey(role: Role, remember: boolean, onVerifying?: () => void): Promise<Wallet> {
+export async function connectExistingPasskey(
+  role: Role,
+  remember: boolean,
+  onVerifying?: () => void,
+  site?: string,
+): Promise<Wallet> {
   const [{ SmartAccountKit, webauthn }, { SignInStorage, findWalletReceipt }] = await Promise.all([
     loadKit(),
     import("./walletReceipt"),
@@ -122,10 +151,12 @@ export async function connectExistingPasskey(role: Role, remember: boolean, onVe
     role,
     remember,
   );
-  const k: Kit = new SmartAccountKit(kitConfig(storage, webauthn));
+  const k: Kit = new SmartAccountKit(kitConfig(storage, webauthn, site));
   try {
     const result = await k.connectWallet({ fresh: true });
     if (!result) throw new Error("No passkey wallet found");
+    if (site) localStorage.setItem(siteKey(result.contractId), site);
+    else localStorage.removeItem(siteKey(result.contractId));
     return toWallet(k, result.contractId, storage);
   } finally {
     // The SDK reopens IndexedDB on demand for subsequent wallet operations.

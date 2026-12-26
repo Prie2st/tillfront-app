@@ -25,7 +25,7 @@ export const photoUrl = (photo: string) => "/api/commerce/photo/" + photo;
 export const shopUrl = (slug: string) => "/s/" + encodeURIComponent(slug);
 export const orderUrl = (till: string, key: string) => "/buy/" + till + "/" + key;
 export const orderNumber = (order: Order) => "#" + order.id.slice(-6);
-export const storeKey = (till: string) => "tillfront.cart." + till;
+export const storeKey = (till: string) => "mallow.cart." + till;
 export function status(order: Order) {
   const p = order.payment;
   if (!p) return order.expires > Date.now() ? "Awaiting payment" : "Expired";
@@ -105,7 +105,7 @@ export function restoreCart(till: string, order: Order) {
 // Kept for this browser tab, so a reload doesn't ask for another approval.
 // It still needs the same wallet to be open. Disconnecting ends it.
 const sessions = new WeakMap<Wallet, string>();
-const sessionKey = (w: Wallet) => "tillfront.store." + w.address;
+const sessionKey = (w: Wallet) => "mallow.store." + w.address;
 function savedSession(w: Wallet) {
   try {
     const session = sessionStorage.getItem(sessionKey(w));

@@ -14,6 +14,7 @@ import { addTrustline, hasTrustline } from "../lib/chain";
 import {
   connectExistingPasskey,
   createPasskeyWallet,
+  otherSite,
   PasskeyLoadError,
   restorePasskeyWallet,
 } from "../lib/passkey";
@@ -45,7 +46,7 @@ export function WalletGate({
   const [showAccount, setShowAccount] = useState(false);
   const [resetting, setResetting] = useState(false);
   const started = useRef(false);
-  const addressKey = "tillfront.passkey." + role;
+  const addressKey = "mallow.passkey." + role;
   const [remember, setRemember] = useState(true);
   const [restoring, setRestoring] = useState(() => {
     const choice = rememberedChoice(role);
@@ -60,7 +61,7 @@ export function WalletGate({
 
   // Offer access to the second wallet for people who used both roles before
   // the workspaces shared a connection. Never migrate or overwrite their keys.
-  const alternate = onChangeSlot && (rememberedChoice(other) || localStorage.getItem("tillfront.demo." + other)) && (
+  const alternate = onChangeSlot && (rememberedChoice(other) || localStorage.getItem("mallow.demo." + other)) && (
     <button className="plain other-wallet" disabled={!!busy || restoring} onClick={() => {
       if (wallet) endSession(wallet);
       localStorage.setItem(activeSlotKey, other);
@@ -87,13 +88,18 @@ export function WalletGate({
     }
   }
 
-  async function usePasskey(mode: "new" | "existing") {
+  async function usePasskey(mode: "new" | "existing" | "other") {
     setError(null);
     setBusy(mode === "new" ? "Creating your passkey wallet…" : "Waiting for your passkey…");
     try {
       const w = mode === "new"
         ? await createPasskeyWallet(role, remember, () => setBusy("Passkey saved. Setting up your wallet…"))
-        : await connectExistingPasskey(role, remember, () => setBusy("Verifying your wallet on Stellar…"));
+        : await connectExistingPasskey(
+            role,
+            remember,
+            () => setBusy("Verifying your wallet on Stellar…"),
+            mode === "other" ? otherSite : undefined,
+          );
       if (remember) localStorage.setItem(addressKey, w.address);
       else localStorage.removeItem(addressKey);
       rememberChoice(role, remember ? "passkey" : null);
@@ -293,6 +299,11 @@ export function WalletGate({
             <button className="big" disabled={!!busy || services?.sponsor === false} onClick={() => usePasskey("new")}>
               Create a passkey
             </button>
+            {otherSite && (
+              <button className="plain" disabled={!!busy} onClick={() => usePasskey("other")}>
+                Use a passkey from {otherSite}
+              </button>
+            )}
             <button
               className="plain"
               disabled={!!busy}

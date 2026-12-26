@@ -17,7 +17,7 @@ import { readFileSync, writeFileSync, mkdirSync, existsSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { Keypair, Networks } from "@stellar/stellar-sdk";
 import { basicNodeSigner } from "@stellar/stellar-sdk/contract";
-import { Client as TillClient } from "@tillfront/till";
+import { Client as TillClient } from "@mallow/till";
 import { tillCreatedEvents, tokenBalance, type ChainConfig } from "./chain.js";
 
 interface Deployment {
