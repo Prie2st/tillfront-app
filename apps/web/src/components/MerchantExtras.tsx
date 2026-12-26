@@ -12,7 +12,19 @@ import { send, till } from "../lib/contracts";
 import { EXPLORER_TX } from "../lib/config";
 import { CURRENCIES, isCurrency, saveCurrency, savedCurrency, type Currency } from "../lib/fx";
 import { shortAddr, usd } from "../lib/money";
-import { authorize, endSession, isStoreOrder, request, sessionFor, StoreError } from "../lib/store";
+import {
+  addsUp,
+  authorize,
+  endSession,
+  isStoreOrder,
+  money,
+  request,
+  saleOf,
+  sessionFor,
+  StoreError,
+  type ReceiptState,
+  type Sale,
+} from "../lib/store";
 import {
   download,
   historyCsv,
@@ -142,6 +154,76 @@ export function ShopCard({ wallet, tillId }: { wallet: Wallet; tillId: string })
       </section>
       <Listing wallet={wallet} tillId={tillId} />
     </>
+  );
+}
+
+/** What a sale contained. The payment is public, but its items aren't, so the owner signs in to see them. */
+function SoldItems({ id, amount, wallet, tillId, sale, found }: {
+  id: bigint;
+  amount: bigint;
+  wallet: Wallet;
+  tillId: string;
+  sale?: Sale;
+  found: (sale: Sale) => void;
+}) {
+  const [session, signIn] = useState(() => sessionFor(wallet));
+  const [busy, lock] = useState(false);
+  const [issue, warn] = useState("");
+  const store = isStoreOrder(id);
+  async function load(key?: string) {
+    lock(true);
+    warn("");
+    try {
+      const open = key ?? (await authorize(wallet, tillId));
+      signIn(open);
+      found(await saleOf(String(id), open));
+    } catch (e) {
+      if (e instanceof StoreError && e.status === 401) {
+        endSession(wallet);
+        signIn(undefined);
+      }
+      if (!tookCancel()) warn(e instanceof StoreError ? e.message : "We couldn’t load the items. Try again.");
+    } finally {
+      stage.set(null);
+      lock(false);
+    }
+  }
+  useEffect(() => {
+    if (store && session && !sale) void load(session);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  if (!store) return <Line label="Items sold">Keypad sale</Line>;
+  if (sale)
+    return (
+      <div className="order-lines sold-items">
+        <div>
+          <b>Items sold</b>
+        </div>
+        {sale.lines.map((l) => (
+          <div className="spread" key={l.id}>
+            <span>
+              {l.quantity} × {l.name}
+            </span>
+            <b>
+              <Secret>{money(l.cents * l.quantity)}</Secret>
+            </b>
+          </div>
+        ))}
+        {sale.note && <small>Note: {sale.note}</small>}
+        {!addsUp(sale, amount) && <small>The customer paid a different amount from this order.</small>}
+      </div>
+    );
+  return (
+    <div className="stack center sold-items">
+      {busy ? (
+        session ? <small role="status">Loading items…</small> : <ActionStatus sending="Checking your till…" />
+      ) : (
+        <>
+          <button onClick={() => load(session)}>Show items sold</button>
+          <small>{issue || "Confirm it’s you to see them. No money moves."}</small>
+        </>
+      )}
+    </div>
   );
 }
 
@@ -339,6 +421,7 @@ function Row({
 }) {
   const [view, set] = useState<"details" | "refund" | null>(open ? "details" : null);
   const [returned, setReturned] = useState(false);
+  const [sale, setSale] = useState<Sale>();
   const hidden = useHidden();
   const inbound = e.kind === "paid" || e.kind === "received";
   const total = e.kind === "paid" ? e.amount + e.tip : e.amount;
@@ -380,6 +463,9 @@ function Row({
               {time} {!hidden && <Local units={total} cur={cur} prefix="≈ " />}
             </small>
           </div>
+          {e.kind === "paid" && (
+            <SoldItems id={e.order} amount={e.amount} wallet={wallet} tillId={tillId} sale={sale} found={setSale} />
+          )}
           {"order" in e && <Line label="Order">{String(e.order)}</Line>}
           {"payer" in e && <Line label="Customer">{shortAddr(e.payer)}</Line>}
           {"to" in e && <Line label="To">{shortAddr(e.to)}</Line>}
@@ -392,14 +478,21 @@ function Row({
             </a>
             {e.kind === "paid" && (
               <>
-                <a
+                <Link
                   className="pill primary"
-                  target="_blank"
-                  rel="noreferrer"
-                  href={"/receipt/" + tillId + "/" + e.order + (cur ? "?cur=" + cur : "")}
+                  to={"/receipt/" + tillId + "/" + e.order + (cur ? "?cur=" + cur : "")}
+                  state={
+                    {
+                      sale,
+                      back: {
+                        to: "/merchant?view=activity" + (isStoreOrder(e.order) ? "&order=" + e.order : ""),
+                        label: "Back to activity",
+                      },
+                    } satisfies ReceiptState
+                  }
                 >
                   View receipt
-                </a>
+                </Link>
                 {canRefund && left > 0n && <button onClick={() => set("refund")}>Refund payment</button>}
               </>
             )}

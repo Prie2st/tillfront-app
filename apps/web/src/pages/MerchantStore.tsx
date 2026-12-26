@@ -25,6 +25,7 @@ import {
   waitingOrders,
   type Order,
   type Product,
+  type ReceiptState,
   type Shop,
 } from "../lib/store";
 import type { Contact } from "../lib/contact";
@@ -674,7 +675,16 @@ function OrderDetail({
       <OrderLines order={o} />
       {o.shortage && <small>Stock was short when payment arrived. Check availability before marking ready.</small>}
       {o.payment && (
-        <Link to={"/receipt/" + till + "/" + o.id} className="link">
+        <Link
+          to={"/receipt/" + till + "/" + o.id}
+          state={
+            {
+              sale: { lines: o.lines, note: o.note },
+              back: { to: "/merchant?view=store&tab=Orders&order=" + o.id, label: "Back to orders" },
+            } satisfies ReceiptState
+          }
+          className="link"
+        >
           View receipt <Icon name="up" />
         </Link>
       )}

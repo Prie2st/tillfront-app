@@ -320,6 +320,15 @@ export function commerce(db: CommerceDB, ledger: Ledger) {
     return c.json({ order, ends, slug: shop.slug, name: shop.name, pickup: shop.pickup, contact });
   });
 
+  // What was in a sale. Payments are public by number, so only the owner may ask.
+  api.get("/manage/sale/:id", async (c) => {
+    const till = await owner(c);
+    const orders = await db.run(till, (r) => r.all<Order>(orderBucket(till)));
+    const order = orders.find((o) => o.id === c.req.param("id"));
+    check(order, "Order not found.", 404);
+    return c.json({ lines: order.lines, note: order.note ?? "" });
+  });
+
   api.put("/manage/order/:key/check", async (c) => {
     await settle(await owner(c), c.req.param("key"));
     return c.json({ ok: true });

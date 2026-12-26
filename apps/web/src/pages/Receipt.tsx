@@ -1,21 +1,39 @@
 import { CopyButton, Icon, LoadState } from "../components/Workspace";
 import { exact } from "../components/Actions";
-import { useParams, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useParams, useSearchParams } from "react-router-dom";
 import { StrKey } from "@stellar/stellar-sdk";
+import { useEffect, useState } from "react";
 import { usePoll } from "../components/ui";
 import { Local } from "../components/Local";
 import { EXPLORER_CONTRACT, EXPLORER_TX } from "../lib/config";
 import { isCurrency, type Currency } from "../lib/fx";
 import { shortAddr } from "../lib/money";
 import { readOrder, tillHistory } from "../lib/tillinfo";
-import { tillWithName } from "../lib/store";
+import { addsUp, isStoreOrder, money, saleOf, tabSessions, tillWithName, type ReceiptState } from "../lib/store";
 
-/** A customer receipt, built entirely from on-chain data. */
+/**
+ * A receipt, built from on-chain data anyone can read. The items aren't on the
+ * ledger or in the link, so only the seller's own browser adds them.
+ */
 export function Receipt() {
   const { till: tillId = "", order = "" } = useParams();
   const [q] = useSearchParams();
   const cur = isCurrency(q.get("cur")) ? (q.get("cur") as Currency) : null;
   const ok = StrKey.isValidContract(tillId) && /^\d+$/.test(order);
+
+  const { sale: given, back } = (useLocation().state ?? {}) as ReceiptState;
+  const [sale, setSale] = useState(given);
+  useEffect(() => {
+    if (sale || !ok || !isStoreOrder(BigInt(order))) return;
+    let alive = true;
+    // A sign-in for another till finds nothing.
+    for (const session of tabSessions())
+      void saleOf(order, session).then((s) => alive && setSale(s), () => {});
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tillId, order]);
 
   const { data, error, refresh } = usePoll(
     async () => {
@@ -37,9 +55,16 @@ export function Receipt() {
   if (!data.o) return <div className="welcome center">No payment found for order {order} at this till.</div>;
   const { o, info } = data;
   const total = o.amount + o.tip;
+  const lines = sale && addsUp(sale, o.amount) ? sale.lines : null;
 
   return (
     <div className="till">
+      {back && (
+        <Link to={back.to} className="shop-back noprint">
+          <Icon name="back" />
+          {back.label}
+        </Link>
+      )}
       <div className="receipt center">
         <span className="success">
           <Icon name="check" />
@@ -51,8 +76,16 @@ export function Receipt() {
         </p>
         <table>
           <tbody>
+            {lines?.map((l) => (
+              <tr key={l.id}>
+                <td>
+                  {l.quantity} × {l.name}
+                </td>
+                <td>{money(l.cents * l.quantity)}</td>
+              </tr>
+            ))}
             <tr>
-              <td>Amount</td>
+              <td>{lines ? "Subtotal" : "Amount"}</td>
               <td>{exact(o.amount)}</td>
             </tr>
             {o.tip > 0n && (
@@ -116,6 +149,11 @@ export function Receipt() {
             Print / save as PDF
           </button>
           <CopyButton value={window.location.href} label="Copy link" />
+          {lines ? (
+            <small>Only you can see the items here. The copied link leaves them out, so print or save the receipt to share them.</small>
+          ) : (
+            back && isStoreOrder(BigInt(order)) && <small>To add the items, go back and choose Show items sold first.</small>
+          )}
         </div>
       </div>
     </div>

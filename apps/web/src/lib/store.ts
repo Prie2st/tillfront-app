@@ -73,6 +73,14 @@ export async function request<T>(path: string, method = "GET", data?: unknown, s
   return result;
 }
 
+/** What was sold. Kept in the browser's own history when opening a receipt, never in its link. */
+export type Sale = { lines: Order["lines"]; note?: string };
+export type ReceiptState = { sale?: Sale; back?: { to: string; label: string } };
+export const saleOf = (id: string, session: string) => request<Sale>("/manage/sale/" + id, "GET", undefined, session);
+/** The items only describe the payment if they add up to it. */
+export const addsUp = (sale: Sale, amount: bigint) =>
+  BigInt(sale.lines.reduce((sum, l) => sum + l.cents * l.quantity, 0)) * 100000n === amount;
+
 /** What's left of an order link once it has expired. */
 export type Expired = { name: string; contact: Contact | null };
 
@@ -157,6 +165,17 @@ export function endSession(w: Wallet) {
     /* Nothing was saved. */
   }
   if (session) void request("/session", "DELETE", undefined, session).catch(() => {});
+}
+/** Store sign-ins still open in this tab, whichever wallet made them. */
+export function tabSessions() {
+  try {
+    return Object.keys(sessionStorage)
+      .filter((key) => key.startsWith("mallow.store."))
+      .map((key) => sessionStorage.getItem(key) ?? "")
+      .filter((session) => Number(session.slice(0, 13)) > Date.now());
+  } catch {
+    return [];
+  }
 }
 export const sessionFor = (wallet: Wallet) => sessions.get(wallet) ?? savedSession(wallet);
 export async function authorize(wallet: Wallet, till: string) {

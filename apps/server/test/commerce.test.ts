@@ -377,3 +377,17 @@ test("an order note reaches the seller and the order link, trimmed and limited",
     assert.ok(!("note" in (await f.send("/order/" + f.till + "/" + key)).order));
   }
 });
+
+test("only the owner can look up what a sale contained", async (t) => {
+  const f = await fixture(t);
+  const [p] = (await f.create()).products;
+  const items = [{ id: p.id, cents: p.cents, quantity: 1 }];
+  const { key } = await f.send(f.checkout, { items, note: "No sugar" }, 201);
+  const { order: o } = await f.send("/order/" + f.till + "/" + key);
+  const path = "/manage/sale/" + o.id;
+  assert.deepEqual(await f.send(path), { lines: o.lines, note: "No sugar" });
+  assert.ok(!JSON.stringify(await f.send(path)).includes(key));
+  await f.send("/manage/sale/1", undefined, 404);
+  assert.equal((await f.api.request(path)).status, 401);
+  assert.equal((await f.api.request(path, { headers: { Authorization: "Bearer " + "1".repeat(77) } })).status, 401);
+});

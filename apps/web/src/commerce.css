@@ -775,6 +775,20 @@
   & .shop-cart .store-form {
     margin-bottom: 12px;
   }
+  & .sold-items {
+    margin: 18px 0 4px;
+    text-align: left;
+  }
+  & .sold-items.stack {
+    text-align: center;
+  }
+  & .receipt td:first-child {
+    overflow-wrap: anywhere;
+    padding-right: 16px;
+  }
+  & .receipt td:last-child {
+    white-space: nowrap;
+  }
   & .add-contact {
     margin: 0 0 16px;
   }
