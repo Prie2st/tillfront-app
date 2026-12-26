@@ -174,3 +174,14 @@ export function placeCard(target: Box | null, card: { width: number; height: num
 }
 
 export const guideKey = (workspace: WorkspaceName) => "mallow.guide." + workspace;
+
+/** Someone with a new wallet is new here, even on a browser that has shown the tours before. */
+export function forgetTours() {
+  for (const workspace of ["seller", "lender"] as const) {
+    try {
+      localStorage.removeItem(guideKey(workspace));
+    } catch {
+      /* Nothing was saved. */
+    }
+  }
+}

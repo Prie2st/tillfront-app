@@ -21,6 +21,7 @@ import {
 import { explain } from "../lib/errors";
 import { ErrorPopup, type ErrorNotice } from "./ErrorPopup";
 import { Dialog, CopyButton, Icon, SimpleHeader } from "./Workspace";
+import { forgetTours } from "../lib/guide";
 import { shortAddr } from "../lib/money";
 import { stage, tookCancel } from "../lib/approval";
 import { ActionStatus, useDemoServices } from "./ui";
@@ -104,6 +105,7 @@ export function WalletGate({
             () => setBusy("Verifying your wallet on Stellar…"),
             mode === "other" ? otherSite : undefined,
           );
+      if (mode === "new" && role !== "customer") forgetTours();
       if (remember) localStorage.setItem(addressKey, w.address);
       else localStorage.removeItem(addressKey);
       rememberChoice(role, remember ? "passkey" : null);

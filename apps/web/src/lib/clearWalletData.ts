@@ -4,7 +4,7 @@ import { LocalStorageKeys } from "@creit.tech/stellar-wallets-kit";
 // never clear storage for unrelated features or revoke an external wallet.
 export async function clearWalletData() {
   const keys = Object.keys(localStorage).filter((key) =>
-    /^(mallow|tillfront)\.(terminal$|(demo|session|passkey)\.)/.test(key),
+    /^(mallow|tillfront)\.(terminal$|(demo|session|passkey|guide)\.)/.test(key),
   );
   keys.push(...Object.values(LocalStorageKeys));
 

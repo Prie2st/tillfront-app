@@ -8,6 +8,7 @@ import { StellarWalletsKit, Networks } from "@creit.tech/stellar-wallets-kit";
 import { defaultModules } from "@creit.tech/stellar-wallets-kit/modules/utils";
 import { approving, stage } from "./approval";
 import { NETWORK_PASSPHRASE } from "./config";
+import { forgetTours } from "./guide";
 import { addTrustline, friendbot, hasTrustline, accountExists } from "./chain";
 
 export type Role = "merchant" | "customer" | "lender";
@@ -51,6 +52,7 @@ export function demoWallet(role: Role): Wallet {
   if (!secret) {
     secret = Keypair.random().secret();
     localStorage.setItem(demoKey(role), secret);
+    if (role !== "customer") forgetTours();
   }
   const kp = Keypair.fromSecret(secret);
   return {
