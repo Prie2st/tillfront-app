@@ -30,6 +30,7 @@ import {
   rpc,
 } from "@stellar/stellar-sdk";
 import { MAX_FEE, enqueue, relay, type RelayConfig } from "./relay.js";
+import { steadyFetch } from "./steadyFetch.js";
 import { Indexer } from "./indexer.js";
 import { commerce } from "./commerce/api.js";
 import { CommerceDB } from "./commerce/storage.js";
@@ -59,6 +60,7 @@ const PASSPHRASE = Networks.TESTNET;
 const AMOUNT = BigInt(env.FAUCET_AMOUNT ?? "250000000");
 if (AMOUNT <= 0n) throw new Error("FAUCET_AMOUNT must be positive");
 const COOLDOWN_MS = 10 * 60 * 1000;
+globalThis.fetch = steadyFetch(globalThis.fetch, RPC_URL);
 const server = new rpc.Server(RPC_URL);
 const faucet = env.FAUCET_SECRET ? Keypair.fromSecret(env.FAUCET_SECRET) : null;
 const sponsor = env.SPONSOR_SECRET ? Keypair.fromSecret(env.SPONSOR_SECRET) : null;
