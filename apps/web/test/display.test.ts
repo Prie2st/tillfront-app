@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { rankBusinesses } from "../src/lib/lending";
+import { owing, rankBusinesses } from "../src/lib/lending";
 import { centsText, toUnits } from "../src/lib/money";
 import { pageTitle } from "../src/lib/title";
 
@@ -21,11 +21,22 @@ test("lenders see active named shops first, without empty test tills", () => {
   assert.equal(hidden, 1);
 });
 
+test("a shop owes what its latest event says", () => {
+  const e = (kind: string, till: string, data: Record<string, string>) => ({ kind, ledger: 1, time: "", tx: "", data: { till, ...data } });
+  const left = owing([
+    e("repayment", "A", { remaining: "0" }), e("repaid_in_full", "A", { principal: "50", fee: "3" }),
+    e("repayment", "B", { remaining: "40" }), e("advance", "C", { principal: "100", fee: "6" }),
+    e("written_off", "D", { principal_lost: "9" }), e("advance", "D", { principal: "10", fee: "1" }), e("advance", "B", { principal: "50", fee: "3" }),
+    { kind: "deposit", ledger: 1, time: "", tx: "", data: { lp: "me", amount: "5", shares: "5" } },
+  ]);
+  assert.deepEqual([...left], [["A", 0n], ["B", 40n], ["C", 106n], ["D", 0n]]);
+});
+
 test("each workspace screen has its own title", () => {
   assert.equal(pageTitle("/merchant/"), "My till · Mallow");
   assert.equal(pageTitle("/merchant", "?view=store&tab=Orders"), "Orders · Mallow");
   assert.equal(pageTitle("/merchant/sale"), "New sale · Mallow");
-  assert.equal(pageTitle("/lend", "?view=vault"), "Lending vault · Mallow");
-  assert.equal(pageTitle("/lend", "?view=unknown"), "Lending · Mallow");
+  assert.equal(pageTitle("/lend", "?view=businesses"), "Shops · Mallow");
+  assert.equal(pageTitle("/lend", "?view=unknown"), "Lend to shops · Mallow");
   assert.equal(pageTitle("/"), "Mallow — Point of sale on Stellar");
 });

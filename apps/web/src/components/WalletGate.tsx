@@ -437,7 +437,7 @@ export function WalletGate({
             <div className="stack">
               <p>
                 A new wallet leaves your test funds behind. You’ll lose access to this wallet in this browser.
-                {role !== "customer" && " This includes your shop and any funds in the lending vault."}
+                {role !== "customer" && " This includes your shop and any money you’ve lent."}
               </p>
               <button onClick={() => setResetting(false)}>Cancel</button>
               <button className="primary" onClick={resetDemo}>

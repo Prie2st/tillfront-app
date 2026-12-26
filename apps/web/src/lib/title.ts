@@ -4,7 +4,7 @@ const home = "Mallow — Point of sale on Stellar";
 const seller: Record<string, string> = {
   store: "Store", activity: "Activity", advance: "Cash advances", shop: "Shop settings",
 };
-const lender: Record<string, string> = { vault: "Lending vault", businesses: "Businesses", activity: "Lending activity" };
+const lender: Record<string, string> = { businesses: "Shops", activity: "Lending activity" };
 
 /** What a page is called in browser tabs, history and screen readers. */
 export function pageTitle(pathname: string, search = "") {
@@ -15,7 +15,7 @@ export function pageTitle(pathname: string, search = "") {
   const name =
     path === "/merchant/sale" ? "New sale"
     : first === "merchant" ? (view === "store" && (tab === "Orders" || tab === "Analytics") ? tab : seller[view] ?? "My till")
-    : first === "lend" ? lender[view] ?? "Lending"
+    : first === "lend" ? lender[view] ?? "Lend to shops"
     : ({ app: "Choose a workspace", s: "Shop", buy: "Checkout", pay: "Pay", receipt: "Receipt",
         terminal: "Staff terminal", reset: "Reset wallet data" } as Record<string, string>)[first];
   return name ? name + " · Mallow" : home;

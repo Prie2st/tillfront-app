@@ -15,6 +15,9 @@ import { fromUnits, roundedUsd } from "../lib/money";
 import { Secret, useMask } from "../components/Secret";
 import type { Wallet } from "../lib/wallet";
 
+const cfg = DEPLOYMENT.capitalConfig;
+const fee = cfg.fee_bps / 100 + "%";
+
 export function Lend() {
   const wallet = useOutletContext<Wallet>();
   const view = lenderView(useSearchParams()[0].get("view"));
@@ -22,29 +25,57 @@ export function Lend() {
     <section><h1>Activity</h1><VaultActivity address={wallet.address} /></section>
   );
   if (view === "businesses") return (
-    <section><h1>Businesses</h1><Businesses /></section>
+    <section>
+      <h1>Shops</h1>
+      <Pot />
+      <Businesses />
+    </section>
   );
-  return <Vault wallet={view === "portfolio" ? wallet : undefined} />;
+  return <MyMoney wallet={wallet} />;
 }
 
 export function PublicVault({ connect }: { connect: ReactNode }) {
+  const [tab, setTab] = useState("How it works");
+  const { data: v, error, refresh } = usePot();
   return (
     <>
       <SimpleHeader>
         <Link className="pill" to="/merchant">Sell <Icon name="up" /></Link>
       </SimpleHeader>
-      <div className="canvas public-vault"><Vault connect={connect} /></div>
+      <div className="canvas public-vault">
+        <div className="spread">
+          <h1>Lend to shops</h1>
+          <a className="address vault-link" aria-label="View on Stellar" target="_blank" rel="noreferrer"
+            href={EXPLORER_CONTRACT + DEPLOYMENT.capital}>
+            <span>View on Stellar</span> <Icon name="up" />
+          </a>
+        </div>
+        {v ? (
+          <div className="balance">
+            <span>In the shared pot</span>
+            <strong>{roundedUsd(v.assets)}</strong>
+            <small>Test USDC from everyone who lends</small>
+          </div>
+        ) : <LoadState label="the shared pot" error={error} retry={refresh} />}
+        <div className="center connect">
+          <p>Add money, help shops grow and share the fees they pay. Cash out whenever the pot has the cash.</p>
+          {connect}
+        </div>
+        <div className="tabs">
+          {["How it works", "Shops", "Activity"].map((t) => (
+            <button aria-pressed={tab === t} key={t} onClick={() => setTab(t)}>{t}</button>
+          ))}
+        </div>
+        <section className="reveal" key={tab}>
+          {tab === "Shops" ? <><Pot /><Businesses /></> : tab === "Activity" ? <VaultActivity /> : <HowItWorks />}
+        </section>
+      </div>
     </>
   );
 }
 
-function Vault({ wallet, connect }: { wallet?: Wallet; connect?: ReactNode }) {
-  const [tab, setTab] = useState("Overview");
-  const {
-    data: v,
-    error,
-    refresh,
-  } = usePoll(
+function usePot() {
+  return usePoll(
     async () => {
       const c = capital();
       const [assets, cash, receivable, shares] = await Promise.all([
@@ -58,103 +89,41 @@ function Vault({ wallet, connect }: { wallet?: Wallet; connect?: ReactNode }) {
     15000,
     [],
   );
-  const cfg = DEPLOYMENT.capitalConfig;
-
-  const loading = <LoadState label="the vault" error={error} retry={refresh} />;
-  if (wallet) return (
-    <>
-      <div className="spread">
-        <h1>Portfolio</h1>
-        <Link className="address" to="/lend?view=vault">View vault <Icon name="next" /></Link>
-      </div>
-      {v ? <Position wallet={wallet} cash={v.cash} update={refresh} /> : loading}
-      {v && error && <p role="status">Showing the last known vault balance. <button className="link" onClick={refresh}>Retry</button></p>}
-    </>
-  );
-
-  return (
-    <>
-      <div className="spread">
-        <h1>Lending vault</h1>
-        <a className="address vault-link" aria-label="View on Stellar" target="_blank" rel="noreferrer"
-          href={EXPLORER_CONTRACT + DEPLOYMENT.capital}>
-          <span>View on Stellar</span> <Icon name="up" />
-        </a>
-      </div>
-      {v ? (
-        <>
-          <div className="balance">
-            <span>Total in the lending pool</span>
-            <strong><Secret>{roundedUsd(v.assets)}</Secret></strong>
-            <small>Test USDC on Stellar</small>
-          </div>
-          <div className="center connect">
-            <p>Pool your test dollars with other lenders to fund cash advances for shops. Cash out any time the vault has the funds.</p>
-            {connect ?? <Link to="/lend" className="primary pill">Manage my position <Icon name="arrow" /></Link>}
-          </div>
-          {connect && (
-            <div className="tabs">
-              {["Overview", "Businesses", "Activity"].map((t) => (
-                <button aria-pressed={tab === t} key={t} onClick={() => setTab(t)}>{t}</button>
-              ))}
-            </div>
-          )}
-          <section className="reveal" key={tab}>
-            {connect && tab === "Businesses" ? <Businesses /> : connect && tab === "Activity" ? <VaultActivity /> : (
-              <>
-                <Line icon="wallet" label="Available cash" hint="Available for withdrawals"><Secret>{roundedUsd(v.cash)}</Secret></Line>
-                <Line icon="shop" label="Lent to shops" hint="Outstanding principal"><Secret>{roundedUsd(v.receivable)}</Secret></Line>
-                <Line icon="analytics" label="Vault utilization" hint="Share of funds currently lent out">
-                  {percentage(v.receivable, v.assets)}
-                </Line>
-                <Line icon="advance" label="Growth since launch" hint="Advance fees less any losses">
-                  {percentage(v.assets - v.shares, v.shares)}
-                </Line>
-                <p>
-                  Shops pay a flat {cfg.fee_bps / 100}% fee and repay from {cfg.repay_bps / 100}% of each sale.
-                  Lenders share the fees in proportion to their shares in the vault.
-                </p>
-              </>
-            )}
-          </section>
-          <p className="notice small">
-            <b>Vault risks</b> · This testnet vault is unaudited. Unpaid advances can cause losses. Only available
-            cash can be withdrawn.
-          </p>
-        </>
-      ) : loading}
-    </>
-  );
 }
 
-function Earnings({ address, shares, value }: { address: string; shares: bigint; value: bigint }) {
-  const { data, error, refresh } = usePoll(async () => {
-    const [events, status] = await Promise.all([
-      vaultHistory(),
-      fetch("/api/indexer").then((r) => r.ok ? r.json() : null),
-    ]);
-    const complete = status?.startLedger === DEPLOYMENT.startLedger &&
-      status.indexedLedger >= status.startLedger && status.gaps?.length === 0;
-    return { events, complete };
-  }, 15000, [address, shares]);
-  if (!data || error) return <LoadState label="earnings" error={error} retry={refresh} />;
-  const totals = data.complete && positionTotals(data.events, address, shares, value);
-  if (!totals) return (
-    <p>We can’t verify your full deposit history yet. <Link to="/lend?view=activity">View recent transactions</Link></p>
-  );
+/** Where everyone's money is right now. */
+function Pot() {
+  const { data: v, error, refresh } = usePot();
+  if (!v) return <LoadState label="the shared pot" error={error} retry={refresh} />;
   return (
-    <>
-      <Line icon="down" label="Total deposited"><Secret>{roundedUsd(totals.deposited)}</Secret></Line>
-      <Line icon="up" label="Total withdrawn"><Secret>{roundedUsd(totals.withdrawn)}</Secret></Line>
-      <Line icon="earnings" label="Net earnings" hint="Position value plus withdrawals, less deposits">
-        <Secret>{roundedUsd(totals.earnings)}</Secret>
+    <div>
+      <Line icon="shop" label="Lent to shops now"><Secret>{roundedUsd(v.receivable)}</Secret></Line>
+      <Line icon="wallet" label="Still in the shared pot" hint="Ready to lend or cash out"><Secret>{roundedUsd(v.cash)}</Secret></Line>
+      <Line icon="advance" label="Growth since launch" hint="Fees from shops, less any losses">
+        {percentage(v.assets - v.shares, v.shares)}
       </Line>
-      <p>As shops repay, your share of the fees increases your position value. Losses reduce it.</p>
+    </div>
+  );
+}
+
+function HowItWorks() {
+  return (
+    <>
+      <ol className="how">
+        <li><b>You add money</b><span>It goes into a pot you share with other lenders.</span></li>
+        <li><b>Shops borrow from the pot</b><span>Only shops with regular sales can. This is checked automatically, so you don’t pick a shop.</span></li>
+        <li><b>Shops pay back a little extra</b><span>{cfg.repay_bps / 100}% of each sale goes back into the pot, until they’ve repaid what they borrowed plus a {fee} fee.</span></li>
+        <li><b>You share the fee</b><span>Your balance grows by itself. Cash out part or all of it when you like.</span></li>
+      </ol>
+      <p className="notice small">
+        <b>Good to know</b> · If a shop never pays back, all lenders share the loss. You can only cash out money that isn’t
+        lent out at that moment. This is test money, and the contracts haven’t been audited.
+      </p>
     </>
   );
 }
 
-function Position({ wallet, cash, update }: { wallet: Wallet; cash: bigint; update: () => Promise<void> }) {
+function MyMoney({ wallet }: { wallet: Wallet }) {
   const {
     data: p,
     error,
@@ -162,105 +131,122 @@ function Position({ wallet, cash, update }: { wallet: Wallet; cash: bigint; upda
   } = usePoll(
     async () => {
       const c = capital();
-      const [shares, value, total, assets, bal, xbal] = await Promise.all([
+      const [shares, value, total, assets, cash, bal, xbal] = await Promise.all([
         c.shares({ lp: wallet.address }).then((x) => BigInt(x.result)),
         c.value_of({ lp: wallet.address }).then((x) => BigInt(x.result)),
         c.total_shares().then((x) => BigInt(x.result)),
         c.total_assets().then((x) => BigInt(x.result)),
+        c.cash().then((x) => BigInt(x.result)),
         tokenBalance(wallet.address),
         DEPLOYMENT.cctp?.swap ? tokenBalance(wallet.address, DEPLOYMENT.cctp.usdc) : Promise.resolve(0n),
       ]);
-      return { shares, value, total, assets, bal, xbal };
+      return { shares, value, total, assets, cash, bal, xbal };
     },
     15000,
     [wallet.address],
   );
+  const history = usePoll(async () => {
+    const [events, status] = await Promise.all([
+      vaultHistory(),
+      fetch("/api/indexer").then((r) => r.ok ? r.json() : null),
+    ]);
+    const complete = status?.startLedger === DEPLOYMENT.startLedger &&
+      status.indexedLedger >= status.startLedger && status.gaps?.length === 0;
+    return { events, complete };
+  }, 15000, [wallet.address, p?.shares]);
 
   const mask = useMask();
-  const [tab, setTab] = useState("Overview");
   const [modal, show] = useState<"deposit" | "withdraw" | "bridge" | "swap" | null>(null);
   const [busy, lock] = useState(false);
-  if (!p) return <LoadState label="your balance" error={error} retry={refresh} />;
+  if (!p) return (
+    <>
+      <h1>My money</h1>
+      <LoadState label="your balance" error={error} retry={refresh} />
+    </>
+  );
   const close = () => show(null);
-  const max = p.value < cash ? p.value : cash;
-  const changed = () => Promise.all([refresh(), update()]);
+  const max = p.value < p.cash ? p.value : p.cash;
+  const changed = () => Promise.all([refresh(), history.refresh()]);
+  const totals = history.data?.complete
+    ? positionTotals(history.data.events, wallet.address, p.shares, p.value)
+    : null;
+  // The history trails the balance by a few seconds, so never guess at a gain.
+  const total = (units?: bigint) => units === undefined
+    ? <span className="muted">{history.data || history.error ? "Not ready yet" : "Checking…"}</span>
+    : <Secret>{roundedUsd(units)}</Secret>;
+  const lost = !!totals && totals.earnings <= -50000n;
   return (
     <>
+      <h1>My money</h1>
       <div className="balance" data-guide="balance">
-        <span>Your lending balance</span>
+        <span>Your money in the shared pot</span>
         <strong><Secret>{roundedUsd(p.value)}</Secret></strong>
-        <small title={mask(exact(p.bal))}>Test USDC · <Secret>{roundedUsd(p.bal)}</Secret> in your wallet</small>
+        <small title={mask(exact(p.bal))}><Secret>{roundedUsd(p.bal)}</Secret> test USDC in your wallet</small>
       </div>
-      {error && <p role="status">Showing the last known position. <button className="link" onClick={refresh}>Retry</button></p>}
+      {error && <p role="status">Showing your last known balance. <button className="link" onClick={refresh}>Retry</button></p>}
       <div className="actions">
         <button className="primary" data-guide="deposit" onClick={() => show("deposit")}>
           <Icon name="plus" />
-          Deposit
+          Add money
         </button>
         <button data-guide="cash-out" aria-describedby="cash-out-hint" disabled={max === 0n} onClick={() => show("withdraw")}>
           <Icon name="up" />
-          Withdraw
+          Cash out
         </button>
       </div>
       <p className="small center cash-out-hint" id="cash-out-hint">
         {p.shares === 0n
-          ? "Nothing to withdraw yet. Once you deposit, you can cash out here."
+          ? "Add money first. You can cash it out here later."
           : max < p.value
-            ? <>You can cash out {mask(roundedUsd(max))} now. The rest is lent to shops and frees up as they repay.</>
-            : "Cash out any time. Withdraw the full amount to leave."}
+            ? <>You can cash out {mask(roundedUsd(max))} now. The rest is lent to shops and frees up as they pay back.</>
+            : "You can cash out all of it now."}
       </p>
-      {DEPLOYMENT.cctp?.swap && (
+      {p.xbal > 0n && (
         <div className="bridgeLinks">
-          {p.xbal > 0n && <button onClick={() => show("swap")}>Deposit {mask(exact(p.xbal))} from another network</button>}
-          <button className="plain" onClick={() => show("bridge")}>
-            Bring USDC from another network <Icon name="next" />
-          </button>
+          <button onClick={() => show("swap")}>Add {mask(exact(p.xbal))} from another network</button>
         </div>
       )}
-      <div className="tabs">
-        {["Overview", "Earnings"].map((t) => (
-          <button key={t} data-guide={t === "Earnings" ? "earned" : undefined} aria-pressed={tab === t} onClick={() => setTab(t)}>{t}</button>
-        ))}
+      <div className="summary">
+        <Line icon="down" label="You put in">{total(totals?.deposited)}</Line>
+        {!!totals && totals.withdrawn > 0n && <Line icon="up" label="You took out">{total(totals.withdrawn)}</Line>}
+        <Line icon="earnings" guide="earned" label={lost ? "Lost so far" : "Earned so far"}
+          hint={lost ? "A shop didn’t pay back" : "Already in your balance"}>
+          {total(totals?.earnings)}
+        </Line>
+        <Line icon="wallet" guide="available" label="You can cash out now"><Secret>{roundedUsd(max)}</Secret></Line>
       </div>
-      <section className="reveal" key={tab}>
-        {tab === "Earnings" ? <Earnings address={wallet.address} shares={p.shares} value={p.value} /> : (
-          <>
-            {p.shares === 0n && (
-              <p className="notice">Deposit test USDC to fund cash advances for shops. You’ll earn a share of the fees as they repay.</p>
-            )}
-            <Line icon="wallet" guide="available" label="Available to withdraw" hint="Limited by cash in the vault"><Secret>{roundedUsd(max)}</Secret></Line>
-            <Line icon="analytics" label="Your share of the vault"><Secret>{percentage(p.shares, p.total)}</Secret></Line>
-            <Line icon="lend" label="Total in the vault"
-              hint={<Link className="link" to="/lend?view=businesses">Explore businesses</Link>}>
-              <Secret>{roundedUsd(p.assets)}</Secret>
-            </Line>
-            <p className="small">This testnet vault is unaudited. Unpaid advances can cause losses.</p>
-          </>
-        )}
-      </section>
+      <h2>How it works</h2>
+      <HowItWorks />
       {modal === "bridge" && (
-        <Dialog title="Transfer USDC" close={close} busy={busy}>
+        <Dialog title="Bring USDC from another network" close={close} busy={busy}>
           <CrossChainDeposit wallet={wallet} onBusy={lock} onArrived={() => void refresh()} />
         </Dialog>
       )}
       {modal === "deposit" && (
         <MoneyDialog
-          title="Deposit"
+          title="Add money"
           close={close}
           max={p.bal}
           domain="capital"
-          action="Deposit"
+          action="Add"
           summary={() => (
             <>
               {wallet.kind !== "extension" && p.bal === 0n && (
-                <Faucet address={wallet.address} refresh={refresh} />
+                <>
+                  <p>Your wallet is empty. Fill it with free test money first.</p>
+                  <Faucet address={wallet.address} refresh={refresh} label="Get $25 in test USDC" />
+                </>
               )}
               <p>
-                Deposits fund advances for shops. Unpaid advances can cause losses and withdrawals depend on
-                available cash.
+                Shops borrow this money and pay back a {fee} fee, which you share with other lenders. If a shop never pays
+                back, you share that loss too.
               </p>
+              {DEPLOYMENT.cctp?.swap && (
+                <button type="button" className="link" onClick={() => show("bridge")}>Bring USDC from another network</button>
+              )}
             </>
           )}
+          after={<p className="small">Your money is in the shared pot. You can cash out from My money.</p>}
           submit={async (amount) => {
             const r = await send(capital(wallet).deposit({ lp: wallet.address, amount }), wallet);
             void changed();
@@ -270,24 +256,24 @@ function Position({ wallet, cash, update }: { wallet: Wallet; cash: bigint; upda
       )}
       {modal === "withdraw" && (
         <MoneyDialog
-          title="Withdraw"
+          title="Cash out"
           close={close}
           max={max}
           domain="capital"
-          action="Withdraw"
+          action="Cash out"
           summary={(amount) => (
             <>
-              <Line label="Your remaining balance">{roundedUsd(p.value > amount ? p.value - amount : 0n)}</Line>
+              <Line label="Left in the shared pot">{roundedUsd(p.value > amount ? p.value - amount : 0n)}</Line>
               <p>
-                {p.value <= cash
-                  ? "Choose Use full amount to take everything out and leave the vault. The money goes to your wallet."
-                  : "The money goes to your wallet. The vault has lent out the rest of its cash, so you can take that part out as shops repay."}
+                {p.value <= p.cash
+                  ? "The money goes to your wallet. To stop lending, choose Use full amount."
+                  : "The money goes to your wallet. The rest is lent to shops right now, and you can cash it out as they pay back."}
               </p>
             </>
           )}
           after={
             <p className="small">
-              It’s in your wallet now. You can deposit again whenever you like.
+              It’s in your wallet now. You can add money again whenever you like.
             </p>
           }
           submit={async (amount) => {
@@ -301,14 +287,14 @@ function Position({ wallet, cash, update }: { wallet: Wallet; cash: bigint; upda
       )}
       {modal === "swap" && (
         <MoneyDialog
-          title="Deposit USDC from another network"
-          action="Deposit"
+          title="Add USDC from another network"
+          action="Add"
           domain="swap"
           close={close}
           max={p.xbal}
           initial={fromUnits(p.xbal, 2, 7).replaceAll(",", "")}
           summary={() => (
-            <p>Your USDC converts one-to-one to test USDC and goes into the vault. Unpaid advances can cause losses.</p>
+            <p>Your USDC changes one-to-one into test USDC and goes into the shared pot. If a shop never pays back, lenders share the loss.</p>
           )}
           submit={async (amount) => {
             const r = await send(

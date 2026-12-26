@@ -12,7 +12,7 @@ test("everything the guide points at exists on a page", () => {
     .map((f) => readFileSync(f, "utf8"))
     .join("\n");
   // Tabs and sidebar links take their names from their labels.
-  const derived = new Set(["earned", "earnings", "nav-businesses", "nav-store", "nav-advance"]);
+  const derived = new Set(["earnings", "nav-businesses", "nav-store", "nav-advance"]);
   const used = [openTill(terms), ...Object.values(topics(terms)).flat().map((t) => t.show), ...Object.values(tours(terms)).flat()];
   for (const { at, to } of used) {
     assert.ok(derived.has(at) || source.includes(`data-guide="${at}"`) || source.includes(`guide="${at}"`), at);

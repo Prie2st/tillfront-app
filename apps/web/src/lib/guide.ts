@@ -16,50 +16,50 @@ const testMoney = "This is test money. It has no real value and can’t be sent 
 export const topics = (t: Terms): Record<WorkspaceName, Topic[]> => ({
   lender: [
     {
-      question: "How do I invest?",
+      question: "How do I lend to shops?",
       steps: [
-        "On Portfolio, choose Deposit.",
-        "If your wallet is empty, choose Add $25 in test USDC.",
-        "Enter an amount, or choose Use full amount, then confirm.",
+        "On My money, choose Add money.",
+        "If your wallet is empty, choose Get $25 in test USDC.",
+        "Enter an amount and confirm.",
       ],
-      note: `Your deposit joins a shared vault that funds cash advances for shops. Each shop pays a flat ${t.fee} fee, and lenders share it. If a shop never repays, lenders share that loss.`,
+      note: `Your money joins a pot you share with other lenders. Shops borrow from it and pay back a flat ${t.fee} fee, which lenders share. If a shop never pays back, lenders share that loss.`,
       show: { to: "/lend", at: "deposit" },
     },
     {
-      question: "How do I cash out or leave?",
+      question: "How do I get my money back?",
       steps: [
-        "On Portfolio, choose Withdraw.",
-        "Enter part of your balance, or choose Use full amount to leave completely.",
+        "On My money, choose Cash out.",
+        "Enter an amount, or choose Use full amount to stop lending.",
         "Confirm. The money goes straight to your wallet.",
       ],
       note: "There’s no lock-in and no exit fee. " + testMoney,
       show: { to: "/lend", at: "cash-out" },
     },
     {
-      question: "Why can’t I withdraw everything?",
+      question: "Why can’t I cash out everything?",
       steps: [
-        "Some of the vault may be lent to shops. Only the cash that’s left can be withdrawn.",
-        "Available to withdraw shows how much you can take now.",
-        "More frees up each time a shop makes a sale and repays.",
+        "Some of the money may be lent to shops. You can take out what’s left in the pot.",
+        "You can cash out now shows how much that is.",
+        "More frees up each time a shop makes a sale and pays back.",
       ],
       show: { to: "/lend", at: "available" },
     },
     {
       question: "How much have I earned?",
       steps: [
-        "On Portfolio, open the Earnings tab.",
-        "Net earnings is what you hold plus what you withdrew, less what you deposited.",
+        "On My money, look at Earned so far.",
+        "It’s already in your balance. There’s nothing to claim.",
       ],
-      note: "Your balance grows as shops repay. There’s nothing to claim.",
+      note: "It grows only when shops borrow and pay back, so it can stay at $0.00 for a while.",
       show: { to: "/lend", at: "earned" },
     },
     {
-      question: "Who is my money helping?",
+      question: "Can I choose which shop to help?",
       steps: [
-        "Businesses lists shops that use Mallow and their sales.",
-        "Activity shows every advance and repayment. Choose Vault activity to see them all.",
+        "No. You lend to the shared pot, and any shop with regular sales can borrow from it.",
+        "Shops lists them, and shows who still owes money.",
       ],
-      note: "You fund the shared vault, not one shop.",
+      note: "To follow every loan and payment, open Activity and choose Everyone.",
       show: { to: "/lend?view=businesses", at: "businesses" },
     },
   ],
@@ -141,10 +141,9 @@ export const openTill = (t: Terms): Stop => ({
 /** The short walk around each workspace. Every stop is on its first page and says what to press. */
 export const tours = (t: Terms): Record<WorkspaceName, Stop[]> => ({
   lender: [
-    { to: "/lend", at: "deposit", title: "Invest", text: `${t.press} Deposit to fund cash advances for shops and share their ${t.fee} fee. If your wallet is empty, choose Add $25 in test USDC first.` },
-    { to: "/lend", at: "cash-out", title: "Cash out or leave", text: `${t.press} Withdraw to take money back. Choose Use full amount to leave completely. The button stays grey until you deposit.` },
-    { to: "/lend", at: "earned", title: "See what you’ve earned", text: `${t.press} Earnings to compare what you put in with what you have now. There’s nothing to claim. It’s already in your balance.` },
-    { to: "/lend", at: "nav-businesses", title: "See the shops", text: `${t.press} Businesses to see shops that use Mallow and what they sell.` },
+    { to: "/lend", at: "deposit", title: "Lend to shops", text: `${t.press} Add money. Shops borrow it and pay back a ${t.fee} fee, which you share with other lenders. If your wallet is empty, choose Get $25 in test USDC first.` },
+    { to: "/lend", at: "cash-out", title: "Get your money back", text: `${t.press} Cash out to take out some or all of it. The button stays grey until you add money.` },
+    { to: "/lend", at: "nav-businesses", title: "See the shops", text: `${t.press} Shops to see who uses Mallow and who still owes money.` },
     { to: "/lend", at: "guide", title: "Need help later?", text: `${t.press} Guide for answers to common questions, or to take this tour again.` },
   ],
   seller: [

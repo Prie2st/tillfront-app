@@ -27,5 +27,5 @@ export function lastWorkspace(storage: Pick<Storage, "getItem">) {
 }
 
 export function lenderView(value: string | null) {
-  return value === "businesses" || value === "activity" || value === "vault" ? value : "portfolio";
+  return value === "businesses" || value === "activity" ? value : "portfolio";
 }

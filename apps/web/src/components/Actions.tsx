@@ -127,10 +127,12 @@ export function Faucet({
   address,
   refresh,
   primary,
+  label = "Add $25 in test USDC",
 }: {
   address: string;
   refresh: () => Promise<void>;
   primary?: boolean;
+  label?: string;
 }) {
   const tx = useAction();
   const services = useDemoServices();
@@ -156,7 +158,7 @@ export function Faucet({
           }, "faucet")
         }
       >
-        {tx.busy ? "Adding test funds…" : "Add $25 in test USDC"}
+        {tx.busy ? "Adding test funds…" : label}
       </button>
       {tx.errorPopup}
       <TxLink hash={tx.hash} />

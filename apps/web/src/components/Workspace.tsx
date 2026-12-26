@@ -50,8 +50,8 @@ export function SimpleHeader({ children }: { children?: ReactNode }) {
 const roles = [
   { name: "seller", title: "Seller", image: "advance-register", action: "Run a business",
     description: "Sell online or in person, manage orders and get cash advances." },
-  { name: "lender", title: "Lender", image: "lender-shop", action: "Fund businesses",
-    description: "Pool funds with other lenders and share fees as shops repay." },
+  { name: "lender", title: "Lender", image: "lender-shop", action: "Lend to shops",
+    description: "Add money to a shared pot and earn when shops pay back." },
 ] as const;
 
 export function WorkspaceOptions({ current, close }: { current?: WorkspaceName; close?: () => void }) {
@@ -94,9 +94,8 @@ const sellerSections = [
 ] as const;
 
 const lenderSections = [
-  ["/lend", "home", "Portfolio"],
-  ["/lend?view=vault", "lend", "Vault"],
-  ["/lend?view=businesses", "shop", "Businesses"],
+  ["/lend", "home", "My money"],
+  ["/lend?view=businesses", "shop", "Shops"],
   ["/lend?view=activity", "activity", "Activity"],
 ] as const;
 

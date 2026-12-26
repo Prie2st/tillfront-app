@@ -8,11 +8,11 @@ const TILL_ERRORS: Record<number, string> = {
 };
 const CAPITAL_ERRORS: Record<number, string> = {
   1: "Enter an amount above zero.",
-  3: "This till isn't registered with the vault.",
+  3: "This till isn't registered with Mallow.",
   5: "You already have an open advance.",
   6: "There's no open advance.",
   7: "That's above your advance limit.",
-  8: "The vault doesn't have that much cash available right now.",
+  8: "The shared pot doesn't have that much cash right now. Try a smaller amount.",
   9: "That's more than your lending balance.",
   10: "This till is blocked from new advances.",
   11: "That's more than what's owed.",

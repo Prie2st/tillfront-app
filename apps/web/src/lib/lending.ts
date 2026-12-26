@@ -10,7 +10,7 @@ export const historyLimit = 200;
 
 export async function vaultHistory(): Promise<VaultEvent[]> {
   const response = await fetch("/api/capital/events?limit=" + historyLimit);
-  if (!response.ok) throw Error("Vault activity is unavailable.");
+  if (!response.ok) throw Error("Lending activity is unavailable.");
   return (await response.json()).events;
 }
 
@@ -31,6 +31,18 @@ export function positionTotals(events: VaultEvent[], address: string, shares: bi
   }
   if (recorded !== shares) return null;
   return { deposited, withdrawn, earnings: value + withdrawn - deposited };
+}
+
+/** What each shop still has to pay back, from its latest event. Events come newest first. */
+export function owing(events: VaultEvent[]) {
+  const left = new Map<string, bigint>();
+  for (const { kind, data } of events) {
+    const till = String(data.till ?? "");
+    if (!till || left.has(till)) continue;
+    left.set(till, kind === "advance" ? BigInt(data.principal ?? 0) + BigInt(data.fee ?? 0)
+      : kind === "repayment" ? BigInt(data.remaining ?? 0) : 0n);
+  }
+  return left;
 }
 
 /** Active, named shops first. Unnamed tills that never made a sale are test setups or false starts. */

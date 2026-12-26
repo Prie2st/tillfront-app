@@ -28,6 +28,8 @@ test("only recognized workspace destinations and views are restored", () => {
   assert.equal(lastWorkspace(saved({ [lastWorkspaceKey]: "/unrelated" })), null);
   assert.equal(lenderView("store"), "portfolio");
   assert.equal(lenderView("activity"), "activity");
+  // The vault page is now part of My money and Shops. Old links still open.
+  assert.equal(lenderView("vault"), "portfolio");
 });
 
 const event = (kind: string, lp: string, amount: string, shares: string): VaultEvent =>
