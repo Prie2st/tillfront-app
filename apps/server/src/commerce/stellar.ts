@@ -20,6 +20,8 @@ export interface Payment {
   tip: string;
   refunded: string;
   timestamp: number;
+  /** When the last of the payment went back, once all of it has. */
+  refundedAt?: number;
 }
 
 export interface Ledger {

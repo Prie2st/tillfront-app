@@ -102,9 +102,20 @@ The public Stellar RPC keeps about seven days of contract events. The [indexer](
 
 **Locally**, the API defaults to a SQLite file with continuous polling. For the PostgreSQL integration test, point `TEST_DATABASE_URL` at a disposable database and run `npm test -w @mallow/server`.
 
-Endpoints: `GET /api/indexer` (status), `GET /api/tills` (every till with all-time sales, tips, refunds, orders), `GET /api/tills/:id/events` (a till's full history), `GET /api/capital/events` (advances, repayments, deposits, withdrawals).
+Endpoints: `GET /api/indexer` (status), `GET /api/tills` (every listed till with all-time sales, tips, refunds and orders, plus combined totals for all tills), `GET /api/tills/:id/events` (a till's full history), `GET /api/capital/events` (advances, repayments, deposits, withdrawals).
 
-The app reads a till's history from the indexer and fills in the last few seconds from the RPC, so activity, receipts and CSV exports cover the till's whole life. If the API isn't running it falls back to the RPC alone and says so on the page. The lender page lists every merchant with its sales and the vault's activity.
+The app reads a till's history from the indexer and fills in the last few seconds from the RPC, so activity, receipts and CSV exports cover the till's whole life. If the API isn't running it falls back to the RPC alone and says so on the page. The lender page lists merchants with their sales, except those who chose not to be listed, and the vault's activity.
+
+### What is private and what isn't
+
+Payments, tips, refunds, sales, advances and repayments are public on Stellar. Nothing in the app changes that. What Mallow controls is what it shows and who can read what it stores:
+
+| Control | What it does |
+|---|---|
+| Public business listing (Settings) | The owner proves they own the till, then lists or hides it. `GET /api/tills` leaves out a hidden till's whole row. The combined totals still count it. `GET /api/tills/:id/events` still answers for anyone who knows the till's address, because receipts need it. |
+| Order links | `GET /api/commerce/order/:till/:key` returns 410 from 24 hours after pickup or a full refund ([`linkEnds`](../apps/server/src/commerce/model.ts)). Orders that ended before December 26, 2026 keep their links until January 25, 2027. The signed-in merchant keeps every order. |
+| Hide amounts | Masks amounts across the seller and lender workspaces on that device. Payments and approvals always show theirs. |
+| Notices | Checkout and the advance form say what will be public before the person approves. |
 
 ## On testnet
 

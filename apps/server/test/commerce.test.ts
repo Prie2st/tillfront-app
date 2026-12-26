@@ -5,7 +5,8 @@ import { Keypair, StrKey, rpc } from "@stellar/stellar-sdk";
 import { commerce } from "../src/commerce/api.js";
 import { CommerceDB } from "../src/commerce/storage.js";
 import { commerceLedger, loginEnvelope, type Ledger, type Payment } from "../src/commerce/stellar.js";
-import { available, reserve, type Order, type Shop } from "../src/commerce/model.js";
+import { directory, unlistedTills } from "../src/commerce/listing.js";
+import { EXPIRY_BEGAN, available, linkEnds, reserve, type Order, type Shop } from "../src/commerce/model.js";
 import type { StoredEvent } from "../src/indexer.js";
 
 const shop = {
@@ -72,6 +73,7 @@ async function fixture(t: TestContext) {
   const checkout = "/checkout/" + till;
   return {
     api,
+    db,
     send,
     login,
     challenge,
@@ -229,4 +231,104 @@ test("a published shop names its till, and its link ignores letter case", async 
   assert.equal((await f.send("/shops/" + shop.slug.toUpperCase())).name, shop.name);
   await f.send("/manage/shop", { ...shop, published: false });
   assert.deepEqual(await f.send("/register/" + f.till), { slug: null, name: null });
+});
+
+const DAY = 24 * 3600_000;
+const order = (o: Partial<Order>) => ({ fulfillment: "new", payment: null, ...o }) as Order;
+
+test("an order link outlives the order by a day, and older orders by 30 days", () => {
+  const now = EXPIRY_BEGAN + 5 * DAY;
+  const refunded = { ...paid, refunded: "45000000" };
+  const grace = EXPIRY_BEGAN + 30 * DAY;
+  // Still open: awaiting payment, paid, ready, partly refunded.
+  assert.equal(linkEnds(order({}), now), null);
+  assert.equal(linkEnds(order({ payment: paid }), now), null);
+  assert.equal(linkEnds(order({ payment: paid, fulfillment: "ready" }), now), null);
+  assert.equal(linkEnds(order({ payment: { ...paid, refunded: "42500000" } }), now), null);
+  // Ended: collected, fully refunded, or both.
+  assert.equal(linkEnds(order({ payment: paid, fulfillment: "completed", completedAt: now }), now), now + DAY);
+  assert.equal(linkEnds(order({ payment: { ...refunded, refundedAt: now - 1 } }), now), now - 1 + DAY);
+  assert.equal(linkEnds(order({ payment: refunded }), now), now + DAY);
+  assert.equal(
+    linkEnds(
+      order({ payment: { ...refunded, refundedAt: now }, fulfillment: "completed", completedAt: now - 3 * DAY }),
+      now,
+    ),
+    now + DAY,
+  );
+  // Ended before links began to expire.
+  assert.equal(linkEnds(order({ payment: paid, fulfillment: "completed" }), now), grace);
+  assert.equal(linkEnds(order({ payment: { ...refunded, refundedAt: EXPIRY_BEGAN - 1 } }), now), grace);
+});
+
+test("a customer's link expires a day after pickup, while the owner keeps the order", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: EXPIRY_BEGAN + 10 * DAY });
+  const f = await fixture(t);
+  const [p] = (await f.create()).products;
+  const { key } = await f.send(f.checkout, { items: [{ id: p.id, cents: p.cents, quantity: 1 }] }, 201);
+  const link = "/order/" + f.till + "/" + key;
+  const path = "/manage/order/" + key;
+  f.setPayment(paid);
+  assert.equal((await f.send(link)).ends, null);
+  await f.send(path, { stage: "ready" });
+  assert.equal((await f.send(link)).ends, null);
+  await f.send(path, { stage: "completed" });
+  const { order: o, ends } = await f.send(link);
+  assert.ok(Math.abs(o.completedAt - Date.now()) < 10_000);
+  assert.equal(ends, o.completedAt + DAY);
+
+  const bucket = "orders:" + f.till;
+  await f.db.run(f.till, (r) => r.put(bucket, key, { ...o, completedAt: Date.now() - DAY - 1000 }));
+  assert.deepEqual(await f.send(link, undefined, 410), { error: "This order link has expired." });
+  assert.equal((await f.send("/manage")).orders[0].id, o.id);
+  await f.send(path + "/check", {});
+  assert.equal((await f.api.request(path + "/check", { method: "PUT", body: "{}" })).status, 401);
+
+  // A refund after pickup gives the customer another day to see it.
+  f.setPayment({ ...paid, refunded: "45000000" });
+  const again = await f.send(link);
+  assert.ok(Math.abs(again.ends - Date.now() - DAY) < 10_000);
+});
+
+test("a refund found late expires the link from the day it happened", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: EXPIRY_BEGAN + 10 * DAY });
+  const f = await fixture(t);
+  const [p] = (await f.create()).products;
+  const { key } = await f.send(f.checkout, { items: [{ id: p.id, cents: p.cents, quantity: 1 }] }, 201);
+  const link = "/order/" + f.till + "/" + key;
+  const { order: o } = await f.send(link);
+  const at = Date.now() - 2 * DAY;
+  const event = { time: new Date(at).toISOString(), data: { order_id: o.id, amount: paid.amount, tip: paid.tip } };
+  f.events.push(
+    { ...event, kind: "paid" } as StoredEvent,
+    { ...event, kind: "refunded", data: { order_id: o.id, amount: "45000000" } } as StoredEvent,
+  );
+  f.setPayment({ ...paid, refunded: "45000000" });
+  const [saved] = (await f.send("/manage")).orders as Order[];
+  assert.equal(saved.payment!.refundedAt, at);
+  assert.equal(linkEnds(saved), at + DAY);
+  await f.send(link, undefined, 410);
+});
+
+test("only the owner can unlist a till, with or without a store, and it leaves no trace in the directory", async (t) => {
+  const f = await fixture(t);
+  await f.send("/manage/listing", { listed: false }, 401);
+  await f.login();
+  assert.deepEqual(await f.send("/manage/listing"), { listed: true });
+  await f.send("/manage/listing", { listed: "no" }, 400);
+  await f.send("/manage/listing", { listed: false });
+  assert.deepEqual(await f.send("/manage/listing"), { listed: false });
+
+  const rows = [
+    { till: f.till, merchant: "G1", sales: "9007199254740993", tips: "5", refunds: "3", orders: 7 },
+    { till: "C2", merchant: "G2", sales: "10", tips: "0", refunds: "0", orders: 1 },
+  ];
+  const hidden = directory(rows, await unlistedTills(f.db));
+  assert.deepEqual(hidden.tills, [rows[1]]);
+  assert.equal(hidden.unlisted, 1);
+  assert.deepEqual(hidden.totals, { tills: 2, sales: "9007199254741003" });
+  for (const secret of [f.till, "G1", rows[0].sales]) assert.ok(!JSON.stringify(hidden).includes(secret));
+
+  await f.send("/manage/listing", { listed: true });
+  assert.deepEqual(directory(rows, await unlistedTills(f.db)).tills, rows);
 });

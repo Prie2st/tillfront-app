@@ -104,7 +104,8 @@ Open the printed URL. The script installs dependencies, builds the contract clie
 
 - The contracts are unaudited. Use test funds only. Testnet resets can invalidate old receipts and contract links.
 - Withdrawals depend on available liquidity. Unpaid advances can cause lender losses. The repayment rule covers only funds that reach the registered till.
-- The storefront supports pickup only. Visitors can finish the demo as soon as they see the receipt. Keep your order tracking link private.
+- The storefront supports pickup only. Visitors can finish the demo as soon as they see the receipt. Keep your order tracking link private. It stops working 24 hours after pickup or a full refund.
+- Merchants can leave Mallow’s lender directory and hide amounts on their own screen. Neither makes anything private on Stellar: anyone can still look up a till’s payments, sales and advances there.
 - We tested the Stellar side of Circle CCTP and simulated the source-chain burn. A full transfer from an EVM wallet remains unverified.
 
 [Operational limits and risks](docs/technical-guide.md#honest-notes) · [Apache 2.0 license](LICENSE)

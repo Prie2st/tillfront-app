@@ -6,6 +6,7 @@ import { waitingCount } from "../lib/store";
 import { destinations, lenderView, type WorkspaceName } from "../lib/workspaces";
 import { Icon } from "./Icon";
 import { Logo } from "./Logo";
+import { HideableAmounts, HideAmounts } from "./Secret";
 
 export { Icon };
 
@@ -153,10 +154,11 @@ export function Workspace({ children, account, current }: {
         </nav>
         <div className="sidebar-end">
           <Network />
+          <HideAmounts />
           {account}
         </div>
       </aside>
-      <div className="canvas">{children}</div>
+      <div className="canvas"><HideableAmounts>{children}</HideableAmounts></div>
       {switching && (
         <Dialog title="Switch workspace" close={() => setSwitching(false)}>
           <p>Your wallet stays connected in both workspaces.</p>

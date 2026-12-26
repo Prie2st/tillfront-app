@@ -12,6 +12,7 @@ import { capital, send, usdcSwap } from "../lib/contracts";
 import { tokenBalance } from "../lib/chain";
 import { DEPLOYMENT, EXPLORER_CONTRACT } from "../lib/config";
 import { fromUnits, roundedUsd } from "../lib/money";
+import { Secret, useMask } from "../components/Secret";
 import type { Wallet } from "../lib/wallet";
 
 export function Lend() {
@@ -84,7 +85,7 @@ function Vault({ wallet, connect }: { wallet?: Wallet; connect?: ReactNode }) {
         <>
           <div className="balance">
             <span>Total in the lending pool</span>
-            <strong>{roundedUsd(v.assets)}</strong>
+            <strong><Secret>{roundedUsd(v.assets)}</Secret></strong>
             <small>Test USDC on Stellar</small>
           </div>
           <div className="center connect">
@@ -101,8 +102,8 @@ function Vault({ wallet, connect }: { wallet?: Wallet; connect?: ReactNode }) {
           <section className="reveal" key={tab}>
             {connect && tab === "Businesses" ? <Businesses /> : connect && tab === "Activity" ? <VaultActivity /> : (
               <>
-                <Line icon="wallet" label="Available cash" hint="Available for withdrawals">{roundedUsd(v.cash)}</Line>
-                <Line icon="shop" label="Lent to shops" hint="Outstanding principal">{roundedUsd(v.receivable)}</Line>
+                <Line icon="wallet" label="Available cash" hint="Available for withdrawals"><Secret>{roundedUsd(v.cash)}</Secret></Line>
+                <Line icon="shop" label="Lent to shops" hint="Outstanding principal"><Secret>{roundedUsd(v.receivable)}</Secret></Line>
                 <Line icon="analytics" label="Vault utilization" hint="Share of funds currently lent out">
                   {percentage(v.receivable, v.assets)}
                 </Line>
@@ -143,10 +144,10 @@ function Earnings({ address, shares, value }: { address: string; shares: bigint;
   );
   return (
     <>
-      <Line icon="down" label="Total deposited">{roundedUsd(totals.deposited)}</Line>
-      <Line icon="up" label="Total withdrawn">{roundedUsd(totals.withdrawn)}</Line>
+      <Line icon="down" label="Total deposited"><Secret>{roundedUsd(totals.deposited)}</Secret></Line>
+      <Line icon="up" label="Total withdrawn"><Secret>{roundedUsd(totals.withdrawn)}</Secret></Line>
       <Line icon="earnings" label="Net earnings" hint="Position value plus withdrawals, less deposits">
-        {roundedUsd(totals.earnings)}
+        <Secret>{roundedUsd(totals.earnings)}</Secret>
       </Line>
       <p>As shops repay, your share of the fees increases your position value. Losses reduce it.</p>
     </>
@@ -175,6 +176,7 @@ function Position({ wallet, cash, update }: { wallet: Wallet; cash: bigint; upda
     [wallet.address],
   );
 
+  const mask = useMask();
   const [tab, setTab] = useState("Overview");
   const [modal, show] = useState<"deposit" | "withdraw" | "bridge" | "swap" | null>(null);
   const [busy, lock] = useState(false);
@@ -186,8 +188,8 @@ function Position({ wallet, cash, update }: { wallet: Wallet; cash: bigint; upda
     <>
       <div className="balance">
         <span>Your lending balance</span>
-        <strong>{roundedUsd(p.value)}</strong>
-        <small title={exact(p.bal)}>Test USDC · {roundedUsd(p.bal)} in your wallet</small>
+        <strong><Secret>{roundedUsd(p.value)}</Secret></strong>
+        <small title={mask(exact(p.bal))}>Test USDC · <Secret>{roundedUsd(p.bal)}</Secret> in your wallet</small>
       </div>
       {error && <p role="status">Showing the last known position. <button className="link" onClick={refresh}>Retry</button></p>}
       <div className="actions">
@@ -202,7 +204,7 @@ function Position({ wallet, cash, update }: { wallet: Wallet; cash: bigint; upda
       </div>
       {DEPLOYMENT.cctp?.swap && (
         <div className="bridgeLinks">
-          {p.xbal > 0n && <button onClick={() => show("swap")}>Deposit {exact(p.xbal)} from another network</button>}
+          {p.xbal > 0n && <button onClick={() => show("swap")}>Deposit {mask(exact(p.xbal))} from another network</button>}
           <button className="plain" onClick={() => show("bridge")}>
             Bring USDC from another network <Icon name="next" />
           </button>
@@ -219,11 +221,11 @@ function Position({ wallet, cash, update }: { wallet: Wallet; cash: bigint; upda
             {p.shares === 0n && (
               <p className="notice">Deposit test USDC to fund cash advances for shops. You’ll earn a share of the fees as they repay.</p>
             )}
-            <Line icon="wallet" label="Available to withdraw" hint="Limited by cash in the vault">{roundedUsd(max)}</Line>
-            <Line icon="analytics" label="Your share of the vault">{percentage(p.shares, p.total)}</Line>
+            <Line icon="wallet" label="Available to withdraw" hint="Limited by cash in the vault"><Secret>{roundedUsd(max)}</Secret></Line>
+            <Line icon="analytics" label="Your share of the vault"><Secret>{percentage(p.shares, p.total)}</Secret></Line>
             <Line icon="lend" label="Total in the vault"
               hint={<Link className="link" to="/lend?view=businesses">Explore businesses</Link>}>
-              {roundedUsd(p.assets)}
+              <Secret>{roundedUsd(p.assets)}</Secret>
             </Line>
             <p className="small">This testnet vault is unaudited. Unpaid advances can cause losses.</p>
           </>

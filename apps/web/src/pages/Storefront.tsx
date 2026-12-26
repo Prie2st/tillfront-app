@@ -24,6 +24,7 @@ import {
   type Shop,
 } from "../lib/store";
 import { exact } from "../components/Actions";
+import { Secret } from "../components/Secret";
 import { Pay } from "./Pay";
 
 export function ProductPhoto({ product: p }: { product: Product }) {
@@ -370,7 +371,7 @@ function Browse({ shop, stale, refresh }: { shop: Shop; stale: boolean; refresh:
   );
 }
 
-type Purchase = { order: Order; slug: string; name: string; pickup: string };
+type Purchase = { order: Order; ends: number | null; slug: string; name: string; pickup: string };
 function usePurchase(till: string, key: string) {
   return usePoll(
     () => find<Purchase>("/order/" + encodeURIComponent(till) + "/" + encodeURIComponent(key)),
@@ -428,31 +429,33 @@ export function OrderLines({ order }: { order: Order }) {
           <span>
             {l.quantity} × {l.name}
           </span>
-          <b>{money(l.cents * l.quantity)}</b>
+          <b><Secret>{money(l.cents * l.quantity)}</Secret></b>
         </div>
       ))}
       <div className="spread subtotal">
         <b>Subtotal</b>
-        <b>{money(order.cents)}</b>
+        <b><Secret>{money(order.cents)}</Secret></b>
       </div>
       {order.payment && (
         <>
           {BigInt(order.payment.tip) > 0n && (
             <div className="spread">
               <span>Tip</span>
-              <b>{exact(BigInt(order.payment.tip))}</b>
+              <b><Secret>{exact(BigInt(order.payment.tip))}</Secret></b>
             </div>
           )}
           {BigInt(order.payment.refunded) > 0n && (
             <div className="spread">
               <span>Refunded</span>
-              <b>{exact(BigInt(order.payment.refunded))}</b>
+              <b><Secret>{exact(BigInt(order.payment.refunded))}</Secret></b>
             </div>
           )}
           <div className="spread">
             <b>Net paid</b>
             <b>
-              {exact(BigInt(order.payment.amount) + BigInt(order.payment.tip) - BigInt(order.payment.refunded))}
+              <Secret>
+                {exact(BigInt(order.payment.amount) + BigInt(order.payment.tip) - BigInt(order.payment.refunded))}
+              </Secret>
             </b>
           </div>
         </>
@@ -474,6 +477,16 @@ export function StoreCheckout() {
     return () => clearTimeout(timer);
   }, [expires]);
   if (!data) return <LoadState label="order" error={error} retry={refresh} />;
+  if (data.expired)
+    return (
+      <div className="welcome center">
+        <h1>This order link has expired</h1>
+        <p>
+          Order links stop working 24 hours after pickup or a full refund. The shop still has the order, so contact them
+          if you need help with it.
+        </p>
+      </div>
+    );
   if (!data.found)
     return (
       <div className="welcome center">
@@ -481,7 +494,7 @@ export function StoreCheckout() {
         <p>This order link isn’t complete. Ask the shop for the link again.</p>
       </div>
     );
-  const { order, name, pickup, slug } = data.found;
+  const { order, ends, name, pickup, slug } = data.found;
   const closed = !!order.payment || order.expires <= Math.max(Date.now(), now);
   const state = status(order);
   const instructions: Record<string, string> = {
@@ -533,6 +546,13 @@ export function StoreCheckout() {
                   View receipt <Icon name="receipt" />
                 </Link>
                 <CopyButton label="Copy tracking link" value={location.href} />
+                {ends && (
+                  <small>
+                    This link works until{" "}
+                    {new Date(ends).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}. Save your receipt
+                    if you need it later.
+                  </small>
+                )}
               </>
             ) : (
               <button

@@ -32,6 +32,8 @@ import {
   Store01Icon,
   Tick02Icon,
   TransactionHistoryIcon,
+  ViewIcon,
+  ViewOffSlashIcon,
   Wallet02Icon,
 } from "@hugeicons/core-free-icons";
 
@@ -52,6 +54,7 @@ const icons = {
   download: Download01Icon,
   earnings: MoneyBag01Icon,
   edit: PencilEdit02Icon,
+  hidden: ViewOffSlashIcon,
   home: Home01Icon,
   key: FingerPrintIcon,
   lend: BankIcon,
@@ -68,6 +71,7 @@ const icons = {
   till: CashierIcon,
   up: ArrowUpRight01Icon,
   upload: ImageUpload01Icon,
+  visible: ViewIcon,
   wallet: Wallet02Icon,
 };
 

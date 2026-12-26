@@ -289,6 +289,13 @@ function PayWith({
           </small>
         )
       )}
+      <details className="small receipt-details">
+        <summary>What’s public about this payment?</summary>
+        <p>
+          Anyone can see your wallet address, the amount, any tip, the time and the shop’s till on Stellar.
+          {checkout && " The items you chose aren’t on Stellar. The shop can see them, and so can anyone with your order link."}
+        </p>
+      </details>
       {pay.errorPopup}
       {error && (
         <>

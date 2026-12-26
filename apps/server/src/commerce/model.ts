@@ -33,6 +33,8 @@ export type Order = {
   cents: number;
   payment: Payment | null;
   fulfillment: "new" | "ready" | "completed";
+  /** When the customer collected it. Orders from before December 26, 2026 don't have it. */
+  completedAt?: number;
   shortage: boolean;
   /** The merchant returned a refunded order's items to stock. */
   restocked?: boolean;
@@ -40,7 +42,7 @@ export type Order = {
 export class Problem extends Error {
   constructor(
     message: string,
-    readonly status: 400 | 401 | 403 | 404 | 409 | 429 | 503 = 400,
+    readonly status: 400 | 401 | 403 | 404 | 409 | 410 | 429 | 503 = 400,
   ) {
     super(message);
   }
@@ -57,6 +59,18 @@ export function field(value: unknown, length: number, required = false) {
 }
 export function validPayment(o: Order) {
   return !!o.payment && BigInt(o.payment.amount) === BigInt(o.cents) * 100000n;
+}
+export const fullyRefunded = (p: Payment) => BigInt(p.refunded) >= BigInt(p.amount) + BigInt(p.tip);
+
+const DAY = 24 * 3600_000;
+/** Orders that ended before links began to expire keep theirs for 30 days. */
+export const EXPIRY_BEGAN = Date.UTC(2026, 11, 26);
+/** When the customer's link to an order stops working, or null while the order is still open. */
+export function linkEnds(o: Order, now = Date.now()): number | null {
+  const refunded = !!o.payment && fullyRefunded(o.payment);
+  if (!refunded && o.fulfillment !== "completed") return null;
+  const ended = Math.max(refunded ? (o.payment!.refundedAt ?? now) : 0, o.completedAt ?? 0);
+  return ended < EXPIRY_BEGAN ? EXPIRY_BEGAN + 30 * DAY : ended + DAY;
 }
 export function available(shop: Shop, orders: Order[], now = Date.now()) {
   const held = new Map<string, number>();
@@ -109,7 +123,9 @@ export function reserve(shop: Shop, orders: Order[], items: unknown, now = Date.
 
 export function reconcile(o: Order, shop: Shop, payment: Payment) {
   const first = !o.payment;
-  if (!first && BigInt(o.payment!.refunded) >= BigInt(payment.refunded)) return false;
+  // The ledger holds refund totals but not their dates, so a date can arrive later.
+  const dated = !!payment.refundedAt && !o.payment?.refundedAt;
+  if (!first && !dated && BigInt(o.payment!.refunded) >= BigInt(payment.refunded)) return false;
   o.payment = payment;
   if (first && validPayment(o)) {
     for (const line of o.lines) {
@@ -138,7 +154,9 @@ export function indexedPayments(events: StoredEvent[]) {
       });
     } else if (e.kind === "refunded") {
       const p = payments.get(id);
-      if (p) p.refunded = String(BigInt(p.refunded) + BigInt(String(d.amount)));
+      if (!p) continue;
+      p.refunded = String(BigInt(p.refunded) + BigInt(String(d.amount)));
+      if (fullyRefunded(p)) p.refundedAt = Date.parse(e.time);
     }
   }
   return payments;

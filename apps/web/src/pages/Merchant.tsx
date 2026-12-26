@@ -17,6 +17,7 @@ import { fromUnits, roundedUsd, shortAddr, usd } from "../lib/money";
 import type { Wallet } from "../lib/wallet";
 import { ActivityCard, ShopCard } from "../components/MerchantExtras";
 import { Local } from "../components/Local";
+import { Secret, useHidden } from "../components/Secret";
 import { savedCurrency } from "../lib/fx";
 
 // A merchant has one till for good, so look it up once.
@@ -126,6 +127,7 @@ function Dashboard({ wallet, tillId }: { wallet: Wallet; tillId: string }) {
     [tillId],
   );
 
+  const hidden = useHidden();
   const [q] = useSearchParams();
   const { pathname } = useLocation();
   const nav = useNavigate();
@@ -151,9 +153,9 @@ function Dashboard({ wallet, tillId }: { wallet: Wallet; tillId: string }) {
         <>
           <div className="balance">
             <span>Till balance</span>
-            <strong>{usd(s.balance)}</strong>
+            <strong><Secret>{usd(s.balance)}</Secret></strong>
             <small>
-              Test USDC <Local units={s.balance} cur={savedCurrency(tillId)} prefix="≈ " />
+              Test USDC {!hidden && <Local units={s.balance} cur={savedCurrency(tillId)} prefix="≈ " />}
             </small>
           </div>
           <div className="actions">
@@ -185,7 +187,7 @@ function Dashboard({ wallet, tillId }: { wallet: Wallet; tillId: string }) {
                 <SalesToday tillId={tillId} />
                 <OrderQueue wallet={wallet} tillId={tillId} />
                 <Line icon="till" label="Available in your till" hint="Ready to withdraw">
-                  {usd(s.idle)}
+                  <Secret>{usd(s.idle)}</Secret>
                 </Line>
                 <Line
                   icon="earnings"
@@ -196,24 +198,24 @@ function Dashboard({ wallet, tillId }: { wallet: Wallet; tillId: string }) {
                     </button>
                   }
                 >
-                  {usd(s.invested)}
+                  <Secret>{usd(s.invested)}</Secret>
                 </Line>
                 <Line icon="advance" label={s.advance ? "Left to repay" : "Available advance"}
                   hint={<Link className="link" to="/merchant?view=advance">{s.advance ? "View repayment" : "Check eligibility"}</Link>}>
-                  {usd(s.advance ? s.owed : s.limit)}
+                  <Secret>{usd(s.advance ? s.owed : s.limit)}</Secret>
                 </Line>
                 <Line
                   icon="wallet"
                   label="Your wallet"
                   hint={"Separate from your till · " + shortAddr(wallet.address)}
                 >
-                  <span title={exact(s.wallet)}>{roundedUsd(s.wallet)}</span>
+                  <Secret><span title={exact(s.wallet)}>{roundedUsd(s.wallet)}</span></Secret>
                 </Line>
               </>
             ) : tab === "Earnings" ? (
               <>
-                <Line icon="earnings" label="Earning in Blend">{usd(s.invested)}</Line>
-                <Line icon="till" label="Keep in your till">{exact(s.keepIdle)}</Line>
+                <Line icon="earnings" label="Earning in Blend"><Secret>{usd(s.invested)}</Secret></Line>
+                <Line icon="till" label="Keep in your till"><Secret>{exact(s.keepIdle)}</Secret></Line>
                 <p>Blend is a lending pool. Money above the amount you keep in your till can earn interest there. Withdrawing brings funds back automatically.</p>
                 <button onClick={() => show("yield")}>Manage earnings</button>
               </>
@@ -299,7 +301,7 @@ function SalesToday({ tillId }: { tillId: string }) {
   }, 30_000, [tillId]);
   return (
     <Line icon="receipt" label="Today’s sales" hint="Includes tips, less refunds issued today">
-      {error ? <button className="link" onClick={refresh}>Retry</button> : data === null ? "…" : usd(data)}
+      {error ? <button className="link" onClick={refresh}>Retry</button> : data === null ? "…" : <Secret>{usd(data)}</Secret>}
     </Line>
   );
 }
@@ -356,13 +358,14 @@ function AdvanceCard({
 }) {
   const [modal, show] = useState<"take" | "repay" | null>(null);
   const cfg = DEPLOYMENT.capitalConfig;
+  const hidden = useHidden();
   const a = s.advance;
   return (
     <>
       <h1>Cash advances</h1>
       <div className="balance">
         <span>{a ? "Left to repay" : "Available advance"}</span>
-        <strong>{exact(a ? s.owed : s.limit)}</strong>
+        <strong><Secret>{exact(a ? s.owed : s.limit)}</Secret></strong>
         <small>{a ? "Automatic repayments" : "Based on recent sales"}</small>
       </div>
       {a ? (
@@ -372,11 +375,11 @@ function AdvanceCard({
           </button>
           {!s.wallet && <p>Withdraw USDC from your till to make an extra repayment.</p>}
           <Line label="Repaid">
-            {exact(a.repaid)} of {exact(a.principal + a.fee)}
+            <Secret>{exact(a.repaid)} of {exact(a.principal + a.fee)}</Secret>
           </Line>
-          <Progress value={a.repaid} max={a.principal + a.fee} />
-          <Line label="Advance">{exact(a.principal)}</Line>
-          <Line label="Flat fee">{exact(a.fee)}</Line>
+          {!hidden && <Progress value={a.repaid} max={a.principal + a.fee} />}
+          <Line label="Advance"><Secret>{exact(a.principal)}</Secret></Line>
+          <Line label="Flat fee"><Secret>{exact(a.fee)}</Secret></Line>
         </>
       ) : (
         <>
@@ -392,7 +395,7 @@ function AdvanceCard({
           <Line label="Periods with sales">
             {s.activePeriods} of {cfg.window_periods}
           </Line>
-          <Line label="Recent sales">{usd(s.sales)}</Line>
+          <Line label="Recent sales"><Secret>{usd(s.sales)}</Secret></Line>
           <Line label="Flat fee">{cfg.fee_bps / 100}%</Line>
         </>
       )}
@@ -435,6 +438,10 @@ function AdvanceCard({
                 <Line label="Flat fee">{exact(fee)}</Line>
                 <Line label="Total repayment">{exact(value + fee)}</Line>
                 <p>{cfg.repay_bps / 100}% of each sale goes toward repayment.</p>
+                <p className="small">
+                  <b>What’s public</b> · Anyone can see your sales, this advance and its repayments on Stellar. Lenders
+                  also see advances and repayments in Mallow.
+                </p>
               </div>
             );
           }}

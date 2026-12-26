@@ -4,6 +4,7 @@ import { CopyButton, Dialog, Icon, LoadState, Select } from "../components/Works
 import { ActionStatus, usePoll } from "../components/ui";
 import { stage, tookCancel } from "../lib/approval";
 import { usd } from "../lib/money";
+import { Secret, useMask } from "../components/Secret";
 import { exact } from "../components/Actions";
 import { salesSummary } from "../lib/sales";
 import type { Wallet } from "../lib/wallet";
@@ -249,7 +250,7 @@ function Manage({ till, session, logout }: { till: string; session: string; logo
                   {state}
                 </span>
                 <span className="order-value">
-                  <b>{amount}</b>
+                  <b><Secret>{amount}</Secret></b>
                   <small>
                     {!o.payment
                       ? "Order total"
@@ -340,7 +341,10 @@ function Manage({ till, session, logout }: { till: string; session: string; logo
             linked={selectedOrder.id === linked}
             till={till}
             save={save}
-            refresh={refresh}
+            check={async () => {
+              await auth("/order/" + selectedOrder.key + "/check", "PUT", {});
+              await refresh();
+            }}
           />
         </Dialog>
       )}
@@ -576,7 +580,7 @@ function OrderDetail({
   linked,
   till,
   save,
-  refresh,
+  check: recheck,
 }: {
   order: Order;
   /** Something in it has a stock count. */
@@ -584,7 +588,8 @@ function OrderDetail({
   linked: boolean;
   till: string;
   save: Save;
-  refresh: () => Promise<void>;
+  /** Looks for the payment or refund on Stellar. */
+  check: () => Promise<void>;
 }) {
   const state = status(o);
   const [issue, warn] = useState("");
@@ -593,8 +598,7 @@ function OrderDetail({
     lock(true);
     warn("");
     try {
-      await request("/order/" + till + "/" + o.key);
-      await refresh();
+      await recheck();
     } catch (e) {
       warn(onFailure(e));
     } finally {
@@ -650,6 +654,7 @@ function OrderDetail({
 
 function Analytics({ orders }: { orders: Order[] }) {
   const [days, setDays] = useState(7);
+  const mask = useMask();
   const [selected, inspect] = useState<number | null>(null);
   const { dates, step, bars, top, net, refunds, qr, count, units } = salesSummary(orders, days);
   const max = bars.reduce((a, b) => (a > b ? a : b), 1n);
@@ -680,13 +685,13 @@ function Analytics({ orders }: { orders: Order[] }) {
       <div className="analytics-overview">
         <div className="chart-panel">
           <small>Net sales · Test USDC</small>
-          <strong>{usd(net)}</strong>
+          <strong><Secret>{usd(net)}</Secret></strong>
           <div className="shop-bars">
             {bars.map((n, i) => (
               <button
                 key={i}
                 aria-pressed={selected === i}
-                aria-label={interval(i) + " · " + usd(n)}
+                aria-label={interval(i) + " · " + mask(usd(n))}
                 onClick={() => inspect(selected === i ? null : i)}
               >
                 <span style={{ height: Number((n * 10000n) / max) / 100 + "%" }} />
@@ -695,7 +700,7 @@ function Analytics({ orders }: { orders: Order[] }) {
           </div>
           <div className="spread" aria-live="polite">
             <small>{selected === null ? date(dates[0]) : interval(selected)}</small>
-            <small>{selected === null ? "Today" : usd(bars[selected])}</small>
+            <small>{selected === null ? "Today" : <Secret>{usd(bars[selected])}</Secret>}</small>
           </div>
         </div>
         <dl className="shop-stats">
@@ -705,7 +710,7 @@ function Analytics({ orders }: { orders: Order[] }) {
           </div>
           <div>
             <dt>Average per order</dt>
-            <dd>{count ? usd(net / BigInt(count)) : "—"}</dd>
+            <dd>{count ? <Secret>{usd(net / BigInt(count))}</Secret> : "—"}</dd>
           </div>
           <div>
             <dt>Items sold</dt>
@@ -713,15 +718,15 @@ function Analytics({ orders }: { orders: Order[] }) {
           </div>
           <div>
             <dt>Refunds</dt>
-            <dd>{usd(refunds)}</dd>
+            <dd><Secret>{usd(refunds)}</Secret></dd>
           </div>
           <div>
             <dt>Online checkout</dt>
-            <dd>{usd(net - qr)}</dd>
+            <dd><Secret>{usd(net - qr)}</Secret></dd>
           </div>
           <div>
             <dt>QR checkout</dt>
-            <dd>{usd(qr)}</dd>
+            <dd><Secret>{usd(qr)}</Secret></dd>
           </div>
         </dl>
       </div>
@@ -732,7 +737,7 @@ function Analytics({ orders }: { orders: Order[] }) {
             <b>{item.name}</b>
             <small>{item.quantity} sold</small>
           </div>
-          <b>{money(item.cents)}</b>
+          <b><Secret>{money(item.cents)}</Secret></b>
         </div>
       ))}
       {!count && <p>No verified storefront payments yet for these dates.</p>}

@@ -232,9 +232,9 @@ function LenderVault() {
       try {
         const r = await fetch("/api/tills");
         if (r.ok) {
-          const j = (await r.json()) as { tills: { sales: string }[] };
-          tills = j.tills.length;
-          sales = j.tills.reduce((a, t) => a + BigInt(t.sales), 0n);
+          const { totals } = (await r.json()) as { totals: { tills: number; sales: string } };
+          tills = totals.tills;
+          sales = BigInt(totals.sales);
         }
       } catch {
         /* no API: show the on-chain numbers only */

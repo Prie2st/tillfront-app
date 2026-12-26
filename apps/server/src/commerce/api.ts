@@ -2,13 +2,16 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { StrKey } from "@stellar/stellar-sdk";
 import { Hono, type Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
+import { isListed, setListed } from "./listing.js";
 import { CommerceDB, type Records } from "./storage.js";
 import {
   Problem,
   available,
   check,
   field,
+  fullyRefunded,
   indexedPayments,
+  linkEnds,
   reconcile,
   reserve,
   validPayment,
@@ -122,6 +125,16 @@ export function commerce(db: CommerceDB, ledger: Ledger) {
         return { shop, orders: orders.sort((a, b) => b.created - a.created) };
       }),
     );
+  });
+
+  // Any till can choose this, with or without an online store.
+  api.get("/manage/listing", async (c) => c.json({ listed: await isListed(db, await owner(c)) }));
+  api.put("/manage/listing", async (c) => {
+    const till = await owner(c);
+    const { listed } = await json(c);
+    check(typeof listed === "boolean", "Invalid request.");
+    await setListed(db, till, listed);
+    return c.json({ listed });
   });
 
   api.put("/manage/shop", async (c) => {
@@ -267,25 +280,41 @@ export function commerce(db: CommerceDB, ledger: Ledger) {
     );
   });
 
-  // The private checkout link identifies this cart, but never proves payment.
-  api.get("/order/:till/:key", async (c) => {
-    const { till, key } = c.req.param();
+  /** Brings a saved order up to date with its payment on the ledger. */
+  async function settle(till: string, key: string) {
     const bucket = orderBucket(till);
     const initial = await db.run(till, (r) => r.get<Order>(bucket, key));
     check(initial, "Order not found.", 404);
     const payment = await ledger.payment(till, initial.id);
-    return c.json(
-      await db.run(till, async (r) => {
-        const shop = await shopOf(r, till);
-        const o = await r.get<Order>(bucket, key);
-        check(o, "Order not found.", 404);
-        if (payment && reconcile(o, shop, payment)) {
-          await r.put(bucket, key, o);
-          await r.put("shop", till, shop);
-        }
-        return { order: o, slug: shop.slug, name: shop.name, pickup: shop.pickup };
-      }),
-    );
+    if (payment && fullyRefunded(payment) && !initial.payment?.refundedAt) {
+      // A refund the history doesn't have yet has only just happened.
+      const known = indexedPayments(await ledger.history(till).catch(() => [])).get(initial.id);
+      payment.refundedAt = known?.refundedAt ?? Date.now();
+    }
+    return db.run(till, async (r) => {
+      const shop = await shopOf(r, till);
+      const order = await r.get<Order>(bucket, key);
+      check(order, "Order not found.", 404);
+      if (payment && reconcile(order, shop, payment)) {
+        await r.put(bucket, key, order);
+        await r.put("shop", till, shop);
+      }
+      return { order, shop };
+    });
+  }
+
+  // The private checkout link identifies this cart, but never proves payment.
+  // It stops working a day after the order ends. The owner's routes don't.
+  api.get("/order/:till/:key", async (c) => {
+    const { order, shop } = await settle(c.req.param("till"), c.req.param("key"));
+    const ends = linkEnds(order);
+    check(ends === null || ends > Date.now(), "This order link has expired.", 410);
+    return c.json({ order, ends, slug: shop.slug, name: shop.name, pickup: shop.pickup });
+  });
+
+  api.put("/manage/order/:key/check", async (c) => {
+    await settle(await owner(c), c.req.param("key"));
+    return c.json({ ok: true });
   });
 
   api.put("/manage/order/:key", async (c) => {
@@ -320,6 +349,7 @@ export function commerce(db: CommerceDB, ledger: Ledger) {
           409,
         );
         o.fulfillment = stage;
+        if (stage === "completed") o.completedAt = Date.now();
         await r.put(orderBucket(till), key, o);
         return { ok: true };
       }),

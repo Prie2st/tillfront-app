@@ -73,11 +73,12 @@ export async function request<T>(path: string, method = "GET", data?: unknown, s
 }
 
 /** Loads something a public link points to. A dead link is an answer, not an outage. */
-export async function find<T>(path: string): Promise<{ found: T | null }> {
+export async function find<T>(path: string): Promise<{ found: T | null; expired?: boolean }> {
   try {
     return { found: await request<T>(path) };
   } catch (e) {
     if (e instanceof StoreError && e.status === 404) return { found: null };
+    if (e instanceof StoreError && e.status === 410) return { found: null, expired: true };
     throw e;
   }
 }

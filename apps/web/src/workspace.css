@@ -431,6 +431,13 @@ main.app {
   & .sidebar-end .network {
     padding-left: 16px;
   }
+  & .hide-amounts {
+    justify-content: flex-start;
+    gap: 10px;
+    padding-left: 14px;
+    color: var(--muted);
+    font-size: 14px;
+  }
   & .account {
     min-width: 0;
     justify-content: flex-start;
@@ -1204,6 +1211,11 @@ body:has(.app dialog[open]) {
     }
     & .sidebar-end .network {
       padding: 0;
+    }
+    & .hide-amounts {
+      width: 40px;
+      padding: 0;
+      justify-content: center;
     }
     & aside .account {
       padding: 0;

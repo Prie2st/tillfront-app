@@ -2,15 +2,17 @@ import { ErrorPopup } from "./ErrorPopup";
 import { CopyButton, Dialog, Icon, LoadState, Select } from "./Workspace";
 import { Line, MoneyDialog, exact } from "./Actions";
 import { Link, useSearchParams } from "react-router-dom";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import { ActionStatus, TxLink, useAction, usePoll } from "./ui";
 import { Local } from "./Local";
+import { Secret, useHidden } from "./Secret";
+import { stage, tookCancel } from "../lib/approval";
 import { send, till } from "../lib/contracts";
 import { EXPLORER_TX } from "../lib/config";
 import { CURRENCIES, isCurrency, saveCurrency, savedCurrency, type Currency } from "../lib/fx";
 import { shortAddr, usd } from "../lib/money";
-import { isStoreOrder } from "../lib/store";
+import { authorize, endSession, isStoreOrder, request, sessionFor, StoreError } from "../lib/store";
 import {
   download,
   historyCsv,
@@ -138,9 +140,80 @@ export function ShopCard({ wallet, tillId }: { wallet: Wallet; tillId: string })
           </Dialog>
         )}
       </section>
+      <Listing wallet={wallet} tillId={tillId} />
     </>
   );
 }
+
+/** Whether lenders can look this shop up. Needs the same owner check as the store. */
+function Listing({ wallet, tillId }: { wallet: Wallet; tillId: string }) {
+  const [session, signIn] = useState(() => sessionFor(wallet));
+  const [listed, set] = useState<boolean | null>(null);
+  const [busy, lock] = useState(false);
+  const [issue, warn] = useState("");
+  async function attempt(work: () => Promise<void>) {
+    lock(true);
+    warn("");
+    try {
+      await work();
+    } catch (e) {
+      if (e instanceof StoreError && e.status === 401) {
+        endSession(wallet);
+        signIn(undefined);
+        set(null);
+      }
+      if (!tookCancel()) warn(e instanceof StoreError ? e.message : "We couldn’t check your listing. Try again.");
+    } finally {
+      stage.set(null);
+      lock(false);
+    }
+  }
+  const load = async (key: string) =>
+    set((await request<{ listed: boolean }>("/manage/listing", "GET", undefined, key)).listed);
+  const open = () =>
+    attempt(async () => {
+      const key = session ?? (await authorize(wallet, tillId));
+      signIn(key);
+      await load(key);
+    });
+  const change = () =>
+    attempt(async () =>
+      set((await request<{ listed: boolean }>("/manage/listing", "PUT", { listed: !listed }, session)).listed),
+    );
+  useEffect(() => {
+    if (session) void attempt(() => load(session));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  return (
+    <section className="settings">
+      <h2>Public business listing</h2>
+      <p>
+        Show your business and sales figures in Mallow’s lender directory. Transactions remain publicly accessible on
+        Stellar, and lenders always see advances and repayments.
+      </p>
+      {listed === null ? (
+        <button disabled={busy} onClick={open}>
+          {busy ? "Checking…" : "Manage listing"}
+        </button>
+      ) : (
+        <button disabled={busy} onClick={change}>
+          <Icon name={listed ? "hidden" : "visible"} />
+          {listed ? "Hide my business" : "List my business"}
+        </button>
+      )}
+      <p role="status">
+        {issue ||
+          (listed === null
+            ? "Confirm it’s you to change this. No money moves."
+            : listed
+              ? "Your business is listed."
+              : "Your business is hidden from the directory.")}
+      </p>
+      {busy && !session && <ActionStatus sending="Checking your till…" />}
+    </section>
+  );
+}
+
 /** Recent activity from on-chain events, with refunds, receipts and CSV export. */
 export function ActivityCard({
   wallet,
@@ -197,7 +270,7 @@ export function ActivityCard({
           </button>
         )}
       </div>
-      {tips > 0n && <p>{usd(tips)} in tips</p>}
+      {tips > 0n && <p><Secret>{usd(tips)}</Secret> in tips</p>}
       {shown.length === 0 ? (
         <div className="empty">
           <Icon name="receipt" />
@@ -266,6 +339,7 @@ function Row({
 }) {
   const [view, set] = useState<"details" | "refund" | null>(open ? "details" : null);
   const [returned, setReturned] = useState(false);
+  const hidden = useHidden();
   const inbound = e.kind === "paid" || e.kind === "received";
   const total = e.kind === "paid" ? e.amount + e.tip : e.amount;
   const title = {
@@ -291,25 +365,27 @@ function Row({
           <small>{time}</small>
         </span>
         <b>
-          {inbound ? "+" : "−"}
-          {exact(total)}
+          <Secret>
+            {inbound ? "+" : "−"}
+            {exact(total)}
+          </Secret>
         </b>
         <Icon name="next" />
       </button>
       {view === "details" && (
         <Dialog title={title} close={() => set(null)}>
           <div className="center">
-            <div className="number">{exact(total)}</div>
+            <div className="number"><Secret>{exact(total)}</Secret></div>
             <small>
-              {time} <Local units={total} cur={cur} prefix="≈ " />
+              {time} {!hidden && <Local units={total} cur={cur} prefix="≈ " />}
             </small>
           </div>
           {"order" in e && <Line label="Order">{String(e.order)}</Line>}
           {"payer" in e && <Line label="Customer">{shortAddr(e.payer)}</Line>}
           {"to" in e && <Line label="To">{shortAddr(e.to)}</Line>}
-          {"tip" in e && <Line label="Tip">{exact(e.tip)}</Line>}
-          {"repaid" in e && e.repaid > 0n && <Line label="Advance repayment">{exact(e.repaid)}</Line>}
-          {e.kind === "paid" && refunded > 0n && <Line label="Refunded">{exact(refunded)}</Line>}
+          {"tip" in e && <Line label="Tip"><Secret>{exact(e.tip)}</Secret></Line>}
+          {"repaid" in e && e.repaid > 0n && <Line label="Advance repayment"><Secret>{exact(e.repaid)}</Secret></Line>}
+          {e.kind === "paid" && refunded > 0n && <Line label="Refunded"><Secret>{exact(refunded)}</Secret></Line>}
           <div className="stack center">
             <a href={EXPLORER_TX + e.tx} target="_blank" rel="noreferrer">
               View transaction <Icon name="up" />

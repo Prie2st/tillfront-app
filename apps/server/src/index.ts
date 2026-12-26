@@ -5,7 +5,7 @@
 // POST /api/relay  { func, auth } -> fee-sponsored submission for passkey wallets (see relay.ts)
 // GET  /api/health              -> { ok, faucet, sponsor, token }
 // GET  /api/indexer             -> indexer status (see indexer.ts)
-// GET  /api/tills               -> every till with its merchant and totals
+// GET  /api/tills               -> every listed till with its merchant and totals, plus totals for all tills
 // GET  /api/tills/:id/events    -> a till's full event history (?after=<ledger>)
 // GET  /api/capital/events      -> latest vault activity (advances, repayments, deposits…)
 //
@@ -33,6 +33,7 @@ import { MAX_FEE, enqueue, relay, type RelayConfig } from "./relay.js";
 import { steadyFetch } from "./steadyFetch.js";
 import { Indexer } from "./indexer.js";
 import { commerce } from "./commerce/api.js";
+import { directory, unlistedTills } from "./commerce/listing.js";
 import { CommerceDB } from "./commerce/storage.js";
 import { commerceLedger } from "./commerce/stellar.js";
 import { PostgresIndexer } from "./postgres.js";
@@ -195,7 +196,9 @@ app.get("/api/indexer", async (c) => {
 app.get("/api/tills", async (c) => {
   if (!indexer) return c.json({ error: "Indexer is off" }, 503);
   const indexedLedger = await indexer.indexedLedger();
-  return c.json({ indexedLedger, tills: await indexer.tillTotals(indexedLedger) });
+  // If the owners' choices can't be read, this fails instead of listing everyone.
+  const [rows, unlisted] = await Promise.all([indexer.tillTotals(indexedLedger), unlistedTills(storeDB)]);
+  return c.json({ indexedLedger, ...directory(rows, unlisted) });
 });
 
 app.get("/api/tills/:id/events", async (c) => {
